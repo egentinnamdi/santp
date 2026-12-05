@@ -1,10 +1,17 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import { BackButton, HomeButton } from "@/components/auth/nav-buttons";
+import {
+  FadeUp,
+  ScalePop,
+  SPRING_SNAPPY,
+  STANDARD_EASE,
+} from "@/components/motion/primitives";
 import { ApiError, authApi } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
@@ -53,27 +60,31 @@ export default function ForgotPasswordPage() {
 
       <form onSubmit={handleSubmit} className="mt-8 flex flex-1 flex-col">
         <div className="flex flex-col items-center">
-          <div className="flex size-[120px] items-center justify-center rounded-full bg-[#eaf0fd]">
-            <Image
-              src="/assets/icons/lock-blue.svg"
-              alt=""
-              width={56}
-              height={56}
-              unoptimized
-              className="size-[56px]"
-            />
-          </div>
+          <ScalePop delay={0.04}>
+            <div className="flex size-[120px] items-center justify-center rounded-full bg-[#eaf0fd]">
+              <Image
+                src="/assets/icons/lock-blue.svg"
+                alt=""
+                width={56}
+                height={56}
+                unoptimized
+                className="size-[56px]"
+              />
+            </div>
+          </ScalePop>
 
-          <h1 className="mt-8 text-center text-[24px] font-extrabold text-[#071a52]">
-            Forgot your password?
-          </h1>
+          <FadeUp delay={0.1}>
+            <h1 className="mt-8 text-center text-[24px] font-extrabold text-[#071a52]">
+              Forgot your password?
+            </h1>
 
-          <p className="mt-2.5 text-center text-[13px] font-normal text-[#5b6472]">
-            Enter your email and we&rsquo;ll send a reset link.
-          </p>
+            <p className="mt-2.5 text-center text-[13px] font-normal text-[#5b6472]">
+              Enter your email and we&rsquo;ll send a reset link.
+            </p>
+          </FadeUp>
         </div>
 
-        <div className="mt-8 space-y-2">
+        <FadeUp delay={0.16} className="mt-8 space-y-2">
           <label
             htmlFor="forgot-email"
             className="block text-[12px] font-semibold text-[#111111]"
@@ -100,26 +111,35 @@ export default function ForgotPasswordPage() {
               className="h-full w-full bg-transparent text-[14px] font-normal text-[#111111] outline-none placeholder:text-[#5b6472]"
             />
           </div>
-        </div>
+        </FadeUp>
 
-        {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
-          >
-            {error}
-          </div>
-        )}
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              key="forgot-error"
+              role="alert"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: STANDARD_EASE }}
+              className="mt-4 rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
+            >
+              {error}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <div className="mt-auto pt-8">
-          <button
+        <FadeUp delay={0.22} className="mt-auto pt-8">
+          <motion.button
             type="submit"
+            whileTap={{ scale: 0.98 }}
+            transition={SPRING_SNAPPY}
             disabled={submitting}
-            className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[16px] bg-[#0a47c2] text-[15px] font-bold text-white transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[16px] bg-[#0a47c2] text-[15px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? "Sending..." : "Send reset link"}
-          </button>
-        </div>
+          </motion.button>
+        </FadeUp>
       </form>
     </MobileShell>
   );

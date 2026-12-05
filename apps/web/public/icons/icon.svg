@@ -1,5 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0a0a0c" />
-  <circle cx="256" cy="256" r="206" fill="none" stroke="#26262e" stroke-width="14" />
-  <path d="M356 106H166v150h180v150H156v-44h146V256H166V106h190v44z" fill="#fafafa" />
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="122.88" fill="#ffffff" />
+  <g transform="translate(71.68 71.68) scale(3.072)">
+    <path id="Vector" d="M60 4L112 25L60 46L8 25L60 4Z" fill="#111111"/>
+<path id="Vector_2" d="M33 37V50C48 42 72 42 87 50V37L60 48L33 37Z" fill="#111111"/>
+<path id="Vector_3" d="M104 29V54" stroke-width="4" stroke-linecap="round" stroke="#F2B418"/>
+<path id="Vector_4" d="M104 63C106.761 63 109 60.7614 109 58C109 55.2386 106.761 53 104 53C101.239 53 99 55.2386 99 58C99 60.7614 101.239 63 104 63Z" fill="#F2B418"/>
+<path id="Vector_5" d="M60 70C64.4183 70 68 66.4183 68 62C68 57.5817 64.4183 54 60 54C55.5817 54 52 57.5817 52 62C52 66.4183 55.5817 70 60 70Z" fill="#FF7A00"/>
+<path id="Vector_6" d="M8 53C28 51 44 59 56 76V110C42 97 27 92 8 93V53Z" fill="#0A47C2"/>
+<path id="Vector_7" d="M112 53C92 51 76 59 64 76V110C78 97 93 92 112 93V53Z" fill="#0A47C2"/>
+<path id="Vector_8" d="M8 101C27 100 42 105 56 117M112 101C93 100 78 105 64 117" stroke-width="5" stroke-linecap="round" stroke="#FF7A00"/>
+  </g>
 </svg>

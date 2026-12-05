@@ -1,11 +1,17 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import { BackButton } from "@/components/auth/nav-buttons";
 import { PasswordField } from "@/components/auth/password-field";
+import {
+  FadeUp,
+  SPRING_SNAPPY,
+  STANDARD_EASE,
+} from "@/components/motion/primitives";
 import {
   ApiError,
   authApi,
@@ -62,7 +68,10 @@ function SignUpForm() {
     <MobileShell surface="white" className="px-6 pb-8 pt-6">
       <div className="flex items-center justify-between">
         <BackButton href="/choose-role" />
-        <span
+        <motion.span
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={SPRING_SNAPPY}
           className={cn(
             "inline-flex h-[30px] items-center rounded-full px-3.5 text-[12px] font-bold",
             badge.pillBg,
@@ -70,18 +79,20 @@ function SignUpForm() {
           )}
         >
           {badge.label}
-        </span>
+        </motion.span>
       </div>
 
-      <h1 className="mt-5 text-[29px] font-extrabold leading-[1.16] tracking-[-0.725px] text-[#071a52]">
-        Create account
-      </h1>
-      <p className="mt-2 text-[14px] font-normal text-[#5b6472]">
-        Use your real details so we can confirm you.
-      </p>
+      <FadeUp>
+        <h1 className="mt-5 text-[29px] font-extrabold leading-[1.16] tracking-[-0.725px] text-[#071a52]">
+          Create account
+        </h1>
+        <p className="mt-2 text-[14px] font-normal text-[#5b6472]">
+          Use your real details so we can confirm you.
+        </p>
+      </FadeUp>
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-1 flex-col">
-        <div className="space-y-4">
+        <FadeUp delay={0.08} className="space-y-4">
           {/* Full name */}
           <div className="space-y-2">
             <label
@@ -189,30 +200,39 @@ function SignUpForm() {
             autoComplete="new-password"
             showStrength
           />
-        </div>
+        </FadeUp>
 
-        {error && (
-          <div
-            role="alert"
-            className="mt-4 rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
-          >
-            {error}
-          </div>
-        )}
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              key="signup-error"
+              role="alert"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: STANDARD_EASE }}
+              className="mt-4 rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
+            >
+              {error}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <div className="mt-auto pt-6">
-          <button
+        <FadeUp delay={0.16} className="mt-auto pt-6">
+          <motion.button
             type="submit"
+            whileTap={{ scale: 0.98 }}
+            transition={SPRING_SNAPPY}
             disabled={submitting}
-            className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#0a47c2] text-[15px] font-bold text-white transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#0a47c2] text-[15px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? "Creating account..." : "Create account"}
-          </button>
+          </motion.button>
 
           <p className="mt-4 text-center text-[11px] font-normal text-[#5b6472]">
             By continuing you agree to the Terms and Privacy Policy.
           </p>
-        </div>
+        </FadeUp>
       </form>
     </MobileShell>
   );

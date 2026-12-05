@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { PwaInstallGate } from "./pwa-install-gate";
 
 export function PwaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -22,5 +23,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     void register();
   }, []);
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <PwaInstallGate />
+    </>
+  );
 }

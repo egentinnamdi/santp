@@ -1,10 +1,16 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
+import {
+  SPRING_BOUNCY,
+  SPRING_SNAPPY,
+  STANDARD_EASE,
+} from "@/components/motion/primitives";
 import { cn } from "@/lib/utils";
 
 interface SlideData {
@@ -37,6 +43,23 @@ const SLIDES: SlideData[] = [
     ctaLabel: "Get started",
   },
 ];
+
+const slideVariants = {
+  enter: (direction: number) => ({
+    x: direction >= 0 ? 40 : -40,
+    opacity: 0,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+    transition: { duration: 0.34, ease: STANDARD_EASE },
+  },
+  exit: (direction: number) => ({
+    x: direction >= 0 ? -40 : 40,
+    opacity: 0,
+    transition: { duration: 0.22, ease: STANDARD_EASE },
+  }),
+};
 
 function LearnArtwork() {
   const courses = [
@@ -76,7 +99,12 @@ function LearnArtwork() {
       <div className="absolute inset-0 bg-[#071a52]/45" />
 
       {/* Orange checkmark badge */}
-      <div className="absolute right-[24px] top-[46px] z-20 flex size-[52px] items-center justify-center rounded-full bg-[#ff7a00] shadow-md">
+      <motion.div
+        initial={{ scale: 0, rotate: -18 }}
+        animate={{ scale: 1, rotate: 0 }}
+        transition={{ ...SPRING_BOUNCY, delay: 0.25 }}
+        className="absolute right-[24px] top-[46px] z-20 flex size-[52px] items-center justify-center rounded-full bg-[#ff7a00] shadow-md"
+      >
         <Image
           src="/assets/icons/check-dark.svg"
           alt=""
@@ -85,13 +113,20 @@ function LearnArtwork() {
           unoptimized
           className="size-[24px]"
         />
-      </div>
+      </motion.div>
 
       {/* Stacked tilted course progress cards */}
       <div className="relative z-10 flex h-full flex-col justify-center gap-4 px-7 pt-12">
-        {courses.map((course) => (
-          <div
+        {courses.map((course, idx) => (
+          <motion.div
             key={course.title}
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.38,
+              delay: 0.08 + idx * 0.08,
+              ease: STANDARD_EASE,
+            }}
             className={cn(
               "w-[262px] rounded-[20px] bg-white px-[18px] py-[16px] shadow-[0_16px_32px_rgba(7,26,82,0.28)] sm:w-[272px]",
               course.rotate,
@@ -105,12 +140,18 @@ function LearnArtwork() {
               {course.lessons}
             </p>
             <div className="mt-4 h-[6px] w-full overflow-hidden rounded-[3px] bg-[#e6e9f0]">
-              <div
+              <motion.div
+                initial={{ width: "0%" }}
+                animate={{ width: course.progressWidth }}
+                transition={{
+                  duration: 0.65,
+                  delay: 0.24 + idx * 0.1,
+                  ease: STANDARD_EASE,
+                }}
                 className="h-full rounded-[3px] bg-[#ff7a00]"
-                style={{ width: course.progressWidth }}
               />
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
     </div>
@@ -130,14 +171,19 @@ function CommunityArtwork() {
       />
       <div className="absolute inset-0 bg-[#071a52]/20" />
 
-      <div className="absolute bottom-4 left-4 flex h-[60px] items-center gap-3 rounded-[16px] bg-white px-4 shadow-md">
+      <motion.div
+        initial={{ opacity: 0, y: 18, scale: 0.92 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ ...SPRING_BOUNCY, delay: 0.16 }}
+        className="absolute bottom-4 left-4 flex h-[60px] items-center gap-3 rounded-[16px] bg-white px-4 shadow-md"
+      >
         <span className="text-[40px] font-extrabold leading-none tracking-[-1.05px] text-[#071a52]">
           20
         </span>
         <span className="text-[11px] font-bold leading-tight text-[#5b6472]">
           study group
         </span>
-      </div>
+      </motion.div>
     </div>
   );
 }
@@ -176,22 +222,33 @@ function TrustArtwork() {
       />
       <div className="absolute inset-0 bg-[#071a52]/72" />
 
-      <p className="relative z-10 text-[22px] font-extrabold leading-[1.16] tracking-[-0.55px] text-white">
+      <motion.p
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: STANDARD_EASE }}
+        className="relative z-10 text-[22px] font-extrabold leading-[1.16] tracking-[-0.55px] text-white"
+      >
         Checked before
         <br />
         it goes live.
-      </p>
+      </motion.p>
 
       <div className="relative z-10 flex flex-col gap-5">
-        {/* Vertical connector line behind badges */}
         <div
           aria-hidden="true"
           className="absolute bottom-8 left-[35px] top-8 w-[2px] bg-[#2b4091]"
         />
 
-        {checks.map((item) => (
-          <div
+        {checks.map((item, idx) => (
+          <motion.div
             key={item.title}
+            initial={{ opacity: 0, x: -16 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{
+              duration: 0.34,
+              delay: 0.1 + idx * 0.09,
+              ease: STANDARD_EASE,
+            }}
             className="relative flex h-[76px] items-center gap-4 rounded-[20px] bg-[#14286b] px-4"
           >
             <div
@@ -217,7 +274,7 @@ function TrustArtwork() {
                 {item.subtitle}
               </p>
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
     </div>
@@ -226,14 +283,20 @@ function TrustArtwork() {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [[activeIndex, direction], setSlideState] = useState<[number, number]>([
+    0, 1,
+  ]);
   const touchStartX = useRef<number | null>(null);
 
   const slide = SLIDES[activeIndex];
 
+  const goToSlide = (nextIndex: number) => {
+    setSlideState([nextIndex, nextIndex >= activeIndex ? 1 : -1]);
+  };
+
   const handleNext = () => {
     if (activeIndex < SLIDES.length - 1) {
-      setActiveIndex((prev) => prev + 1);
+      goToSlide(activeIndex + 1);
     } else {
       router.push("/choose-role");
     }
@@ -250,17 +313,14 @@ export default function OnboardingPage() {
     touchStartX.current = null;
 
     if (delta < -45 && activeIndex < SLIDES.length - 1) {
-      setActiveIndex((prev) => prev + 1);
+      goToSlide(activeIndex + 1);
     } else if (delta > 45 && activeIndex > 0) {
-      setActiveIndex((prev) => prev - 1);
+      goToSlide(activeIndex - 1);
     }
   };
 
   return (
-    <MobileShell
-      surface="white"
-      className="justify-between px-6 pb-8 pt-6"
-    >
+    <MobileShell surface="white" className="justify-between px-6 pb-8 pt-6">
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -275,10 +335,21 @@ export default function OnboardingPage() {
           </Link>
         </div>
 
-        <div className="mt-3">
-          {activeIndex === 0 && <LearnArtwork />}
-          {activeIndex === 1 && <CommunityArtwork />}
-          {activeIndex === 2 && <TrustArtwork />}
+        <div className="mt-3 overflow-hidden rounded-[32px]">
+          <AnimatePresence mode="wait" custom={direction}>
+            <motion.div
+              key={slide.id}
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+            >
+              {activeIndex === 0 && <LearnArtwork />}
+              {activeIndex === 1 && <CommunityArtwork />}
+              {activeIndex === 2 && <TrustArtwork />}
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Pagination indicator dots */}
@@ -290,15 +361,17 @@ export default function OnboardingPage() {
           {SLIDES.map((s, index) => {
             const isActive = index === activeIndex;
             return (
-              <button
+              <motion.button
                 key={s.id}
+                layout
+                transition={SPRING_SNAPPY}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 aria-label={`Slide ${index + 1}`}
-                onClick={() => setActiveIndex(index)}
+                onClick={() => goToSlide(index)}
                 className={cn(
-                  "h-[8px] cursor-pointer rounded-[4px] transition-all",
+                  "h-[8px] cursor-pointer rounded-[4px]",
                   isActive ? "w-[28px] bg-[#ff7a00]" : "w-[8px] bg-[#d5dae6]"
                 )}
               />
@@ -306,25 +379,38 @@ export default function OnboardingPage() {
           })}
         </div>
 
-        <h1 className="mt-5 text-[31px] font-extrabold leading-[1.16] tracking-[-0.775px] text-[#071a52]">
-          {slide.titleLines[0]}
-          <br />
-          {slide.titleLines[1]}
-        </h1>
+        <AnimatePresence mode="wait" custom={direction}>
+          <motion.div
+            key={`copy-${slide.id}`}
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+          >
+            <h1 className="mt-5 text-[31px] font-extrabold leading-[1.16] tracking-[-0.775px] text-[#071a52]">
+              {slide.titleLines[0]}
+              <br />
+              {slide.titleLines[1]}
+            </h1>
 
-        <p className="mt-3 max-w-[330px] text-[14px] font-normal leading-[1.45] text-[#5b6472]">
-          {slide.description}
-        </p>
+            <p className="mt-3 max-w-[330px] text-[14px] font-normal leading-[1.45] text-[#5b6472]">
+              {slide.description}
+            </p>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       <div className="mt-6">
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.98 }}
+          transition={SPRING_SNAPPY}
           onClick={handleNext}
-          className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#0a47c2] text-[15px] font-bold text-white transition-transform active:scale-[0.99]"
+          className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#0a47c2] text-[15px] font-bold text-white"
         >
           {slide.ctaLabel}
-        </button>
+        </motion.button>
       </div>
     </MobileShell>
   );

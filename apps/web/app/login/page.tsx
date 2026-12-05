@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,6 +8,12 @@ import { useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import { BackButton } from "@/components/auth/nav-buttons";
 import { PasswordField } from "@/components/auth/password-field";
+import {
+  FadeUp,
+  ScalePop,
+  SPRING_SNAPPY,
+  STANDARD_EASE,
+} from "@/components/motion/primitives";
 import { ApiError, authApi, setGuestMode } from "@/lib/api";
 
 export default function LoginPage() {
@@ -50,98 +57,115 @@ export default function LoginPage() {
       <div>
         <BackButton href="/" />
 
-        <div className="mt-7 flex size-[80px] items-center justify-center rounded-[22px] border-[0.5px] border-[#e6e9f0] bg-white shadow-[0_4px_16px_rgba(7,26,82,0.06)]">
-          <Image
-            src="/assets/brand/santp-mark.svg"
-            alt="SANTP EdTech Academy"
-            width={60}
-            height={60}
-            unoptimized
-            className="size-[60px]"
-          />
-        </div>
-
-        <h1 className="mt-6 text-[31px] font-extrabold leading-[1.16] tracking-[-0.775px] text-[#071a52]">
-          Welcome back.
-        </h1>
-        <p className="mt-2.5 text-[14px] font-normal text-[#5b6472]">
-          Log in to continue learning.
-        </p>
-
-        <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-          <div className="space-y-2">
-            <label
-              htmlFor="login-email"
-              className="block text-[13px] font-bold text-[#111111]"
-            >
-              Email address
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="chidera@example.com"
-              className="h-[52px] w-full rounded-[16px] border-2 border-transparent bg-[#f4f6fb] px-4 text-[14px] font-semibold text-[#111111] outline-none transition-colors placeholder:font-normal placeholder:text-[#5b6472] focus:border-[#0a47c2] focus:bg-white"
+        <ScalePop delay={0.04} className="mt-7 w-fit">
+          <div className="flex size-[80px] items-center justify-center rounded-[22px] border-[0.5px] border-[#e6e9f0] bg-white shadow-[0_4px_16px_rgba(7,26,82,0.06)]">
+            <Image
+              src="/assets/brand/santp-mark.svg"
+              alt="SANTP EdTech Academy"
+              width={60}
+              height={60}
+              unoptimized
+              className="size-[60px]"
             />
           </div>
+        </ScalePop>
 
-          <PasswordField
-            id="login-password"
-            value={password}
-            onChange={setPassword}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-          />
+        <FadeUp delay={0.08}>
+          <h1 className="mt-6 text-[31px] font-extrabold leading-[1.16] tracking-[-0.775px] text-[#071a52]">
+            Welcome back.
+          </h1>
+          <p className="mt-2.5 text-[14px] font-normal text-[#5b6472]">
+            Log in to continue learning.
+          </p>
+        </FadeUp>
 
-          <div className="flex justify-end pt-0.5">
-            <Link
-              href="/forgot-password"
-              className="text-[13px] font-bold text-[#0a47c2] hover:underline"
-            >
-              Forgot password?
-            </Link>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
-            >
-              {error}
+        <FadeUp delay={0.14}>
+          <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+            <div className="space-y-2">
+              <label
+                htmlFor="login-email"
+                className="block text-[13px] font-bold text-[#111111]"
+              >
+                Email address
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="chidera@example.com"
+                className="h-[52px] w-full rounded-[16px] border-2 border-transparent bg-[#f4f6fb] px-4 text-[14px] font-semibold text-[#111111] outline-none transition-colors placeholder:font-normal placeholder:text-[#5b6472] focus:border-[#0a47c2] focus:bg-white"
+              />
             </div>
-          )}
 
-          <div className="space-y-3 pt-4">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#0a47c2] text-[15px] font-bold text-white transition-transform active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? "Logging in..." : "Log in"}
-            </button>
+            <PasswordField
+              id="login-password"
+              value={password}
+              onChange={setPassword}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+            />
 
-            <button
-              type="button"
-              onClick={handleGuestBrowse}
-              className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#eaf0fd] text-[15px] font-bold text-[#0a47c2] transition-transform active:scale-[0.99]"
-            >
-              Browse as guest
-            </button>
-          </div>
-        </form>
+            <div className="flex justify-end pt-0.5">
+              <Link
+                href="/forgot-password"
+                className="text-[13px] font-bold text-[#0a47c2] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+
+            <AnimatePresence>
+              {error && (
+                <motion.div
+                  key="login-error"
+                  role="alert"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: STANDARD_EASE }}
+                  className="rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
+                >
+                  {error}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <div className="space-y-3 pt-4">
+              <motion.button
+                type="submit"
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING_SNAPPY}
+                disabled={submitting}
+                className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#0a47c2] text-[15px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? "Logging in..." : "Log in"}
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING_SNAPPY}
+                onClick={handleGuestBrowse}
+                className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#eaf0fd] text-[15px] font-bold text-[#0a47c2]"
+              >
+                Browse as guest
+              </motion.button>
+            </div>
+          </form>
+        </FadeUp>
       </div>
 
-      <div className="pt-8 text-center">
+      <FadeUp delay={0.2} className="pt-8 text-center">
         <Link
           href="/choose-role"
           className="text-[14px] font-bold text-[#071a52] hover:underline"
         >
           New here?&nbsp;&nbsp;Create an account
         </Link>
-      </div>
+      </FadeUp>
     </MobileShell>
   );
 }

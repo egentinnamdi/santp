@@ -1,10 +1,17 @@
 "use client";
 
+import { motion } from "motion/react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import { BackButton } from "@/components/auth/nav-buttons";
+import {
+  FadeUp,
+  SPRING_SNAPPY,
+  StaggerItem,
+  StaggerList,
+} from "@/components/motion/primitives";
 import { authApi, type AuthUser, setGuestMode } from "@/lib/api";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -87,43 +94,49 @@ export default function PendingApprovalPage() {
       <div>
         <BackButton href="/login" />
 
-        <h1 className="mt-6 text-[31px] font-extrabold leading-[1.16] tracking-[-0.775px] text-[#071a52]">
-          You&rsquo;re almost in.
-        </h1>
+        <FadeUp>
+          <h1 className="mt-6 text-[31px] font-extrabold leading-[1.16] tracking-[-0.775px] text-[#071a52]">
+            You&rsquo;re almost in.
+          </h1>
 
-        <p className="mt-3 text-[14px] font-normal leading-[1.55] text-[#5b6472]">
-          An admin is checking your details.
-          <br />
-          We&rsquo;ll notify you when you&rsquo;re confirmed.
-        </p>
+          <p className="mt-3 text-[14px] font-normal leading-[1.55] text-[#5b6472]">
+            An admin is checking your details.
+            <br />
+            We&rsquo;ll notify you when you&rsquo;re confirmed.
+          </p>
+        </FadeUp>
 
         {/* SANTP Member Pass Card */}
-        <button
-          type="button"
-          onClick={() => void handleRefreshStatus()}
-          disabled={checking}
-          className="relative mt-7 block h-[172px] w-full cursor-pointer overflow-hidden rounded-[26px] bg-[#071a52] p-[22px] text-left transition-transform active:scale-[0.99]"
-        >
-          {/* Decorative orange ring top-right */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-[70px] right-[-46px] size-[190px] rounded-full border-[26px] border-[#ff7a00]"
-          />
+        <FadeUp delay={0.08}>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.985 }}
+            transition={SPRING_SNAPPY}
+            onClick={() => void handleRefreshStatus()}
+            disabled={checking}
+            className="relative mt-7 block h-[172px] w-full cursor-pointer overflow-hidden rounded-[26px] bg-[#071a52] p-[22px] text-left shadow-[0_14px_32px_rgba(7,26,82,0.18)]"
+          >
+            {/* Decorative orange ring top-right */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-[70px] right-[-46px] size-[190px] rounded-full border-[26px] border-[#ff7a00]"
+            />
 
-          <p className="relative z-10 text-[11px] font-extrabold uppercase tracking-[0.04em] text-[#b9c6ea]">
-            SANTP MEMBER PASS
-          </p>
+            <p className="relative z-10 text-[11px] font-extrabold uppercase tracking-[0.04em] text-[#b9c6ea]">
+              SANTP MEMBER PASS
+            </p>
 
-          <p className="relative z-10 mt-10 truncate pr-16 text-[22px] font-extrabold leading-[1.16] tracking-[-0.55px] text-white">
-            {loading ? "Loading..." : user?.fullName || "Academy Member"}
-          </p>
+            <p className="relative z-10 mt-10 truncate pr-16 text-[22px] font-extrabold leading-[1.16] tracking-[-0.55px] text-white">
+              {loading ? "Loading..." : user?.fullName || "Academy Member"}
+            </p>
 
-          <div className="relative z-10 mt-4 inline-flex h-[28px] items-center justify-center rounded-full bg-[#ff7a00] px-4">
-            <span className="text-[11px] font-extrabold tracking-[0.03em] text-[#111111]">
-              {checking ? "CHECKING..." : "PENDING"}
-            </span>
-          </div>
-        </button>
+            <div className="relative z-10 mt-4 inline-flex h-[28px] items-center justify-center rounded-full bg-[#ff7a00] px-4">
+              <span className="text-[11px] font-extrabold tracking-[0.03em] text-[#111111]">
+                {checking ? "CHECKING..." : "PENDING"}
+              </span>
+            </div>
+          </motion.button>
+        </FadeUp>
 
         {statusNote && (
           <p className="mt-2.5 text-center text-[12px] font-medium text-[#5b6472]">
@@ -132,9 +145,9 @@ export default function PendingApprovalPage() {
         )}
 
         {/* 3-Step Approval Timeline */}
-        <div className="mt-9 space-y-0">
+        <StaggerList delay={0.14} stagger={0.09} className="mt-9 space-y-0">
           {/* Step 1: Account created */}
-          <div className="flex items-start gap-4">
+          <StaggerItem className="flex items-start gap-4">
             <div className="flex flex-col items-center">
               <div className="flex size-[36px] items-center justify-center rounded-full bg-[#0a47c2]">
                 <Image
@@ -154,13 +167,19 @@ export default function PendingApprovalPage() {
               </p>
               <p className="text-[12px] font-normal text-[#5b6472]">Done</p>
             </div>
-          </div>
+          </StaggerItem>
 
-          {/* Step 2: Admin review */}
-          <div className="flex items-start gap-4">
+          {/* Step 2: Admin review (with subtle live pulse ring) */}
+          <StaggerItem className="flex items-start gap-4">
             <div className="flex flex-col items-center">
-              <div className="flex size-[36px] items-center justify-center rounded-full border-2 border-[#ff7a00] bg-white">
-                <span className="size-[10px] rounded-full bg-[#ff7a00]" />
+              <div className="relative flex size-[36px] items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="animate-santp-pulse absolute inset-0 rounded-full border-2 border-[#ff7a00]"
+                />
+                <div className="relative flex size-[36px] items-center justify-center rounded-full border-2 border-[#ff7a00] bg-white">
+                  <span className="size-[10px] rounded-full bg-[#ff7a00]" />
+                </div>
               </div>
               <div className="h-[40px] w-[2px] bg-[#e6e9f0]" />
             </div>
@@ -172,10 +191,10 @@ export default function PendingApprovalPage() {
                 In progress
               </p>
             </div>
-          </div>
+          </StaggerItem>
 
           {/* Step 3: Member access */}
-          <div className="flex items-start gap-4">
+          <StaggerItem className="flex items-start gap-4">
             <div className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-[#f4f6fb]" />
             <div className="pt-0.5">
               <p className="text-[15px] font-bold leading-snug text-[#5b6472]">
@@ -185,11 +204,11 @@ export default function PendingApprovalPage() {
                 Locked until confirmed
               </p>
             </div>
-          </div>
-        </div>
+          </StaggerItem>
+        </StaggerList>
       </div>
 
-      <div className="mt-8 space-y-3">
+      <FadeUp delay={0.28} className="mt-8 space-y-3">
         {isDev && user && (
           <button
             type="button"
@@ -201,14 +220,16 @@ export default function PendingApprovalPage() {
           </button>
         )}
 
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.98 }}
+          transition={SPRING_SNAPPY}
           onClick={handleExploreAsGuest}
-          className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#eaf0fd] text-[15px] font-bold text-[#0a47c2] transition-transform active:scale-[0.99]"
+          className="flex h-[56px] w-full cursor-pointer items-center justify-center rounded-[18px] bg-[#eaf0fd] text-[15px] font-bold text-[#0a47c2]"
         >
           Explore as guest meanwhile
-        </button>
-      </div>
+        </motion.button>
+      </FadeUp>
     </MobileShell>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 
 import "./globals.css";
+import { MotionProvider } from "@/components/motion/primitives";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
@@ -34,9 +35,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
     ],
+    shortcut: "/favicon.ico",
     apple: [
       {
         url: "/icons/apple-touch-icon.png",
@@ -78,7 +81,9 @@ export default function RootLayout({
     >
       <body className="min-h-dvh overflow-x-hidden bg-[#f4f6fb] text-[#111111]">
         <ThemeProvider defaultTheme="light" enableSystem={false}>
-          <PwaProvider>{children}</PwaProvider>
+          <MotionProvider>
+            <PwaProvider>{children}</PwaProvider>
+          </MotionProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -7,20 +7,29 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+export type PwaPlatform = "ios" | "android" | "desktop";
+
 export interface PwaInstallState {
+  isHydrated: boolean;
   isInstalled: boolean;
+  platform: PwaPlatform;
   isIOS: boolean;
+  isIOSSafari: boolean;
   isAndroid: boolean;
   canPromptInstall: boolean;
+  installOutcome: "idle" | "prompting" | "accepted" | "dismissed";
   promptInstall: () => Promise<"accepted" | "dismissed" | "unavailable">;
 }
 
 function subscribeToDisplayMode(callback: () => void) {
-  const mediaQuery = window.matchMedia("(display-mode: standalone)");
-  mediaQuery.addEventListener("change", callback);
+  const standaloneQuery = window.matchMedia("(display-mode: standalone)");
+  const minimalQuery = window.matchMedia("(display-mode: minimal-ui)");
+  standaloneQuery.addEventListener("change", callback);
+  minimalQuery.addEventListener("change", callback);
   window.addEventListener("appinstalled", callback);
   return () => {
-    mediaQuery.removeEventListener("change", callback);
+    standaloneQuery.removeEventListener("change", callback);
+    minimalQuery.removeEventListener("change", callback);
     window.removeEventListener("appinstalled", callback);
   };
 }
@@ -28,17 +37,52 @@ function subscribeToDisplayMode(callback: () => void) {
 function getStandaloneSnapshot(): boolean {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
     Boolean(
       (window.navigator as Navigator & { standalone?: boolean }).standalone
     )
   );
 }
 
-function getPlatformSnapshot(): "ios" | "android" | "other" {
+interface PlatformInfo {
+  platform: PwaPlatform;
+  isIOSSafari: boolean;
+}
+
+const SERVER_PLATFORM: PlatformInfo = {
+  platform: "desktop",
+  isIOSSafari: false,
+};
+
+let cachedClientPlatform: PlatformInfo | null = null;
+
+function getPlatformSnapshot(): PlatformInfo {
+  if (cachedClientPlatform) return cachedClientPlatform;
+
   const ua = window.navigator.userAgent;
-  if (/iPad|iPhone|iPod/.test(ua) && !("MSStream" in window)) return "ios";
-  if (/Android/i.test(ua)) return "android";
-  return "other";
+  const isIOS =
+    (/iPad|iPhone|iPod/.test(ua) ||
+      (window.navigator.platform === "MacIntel" &&
+        window.navigator.maxTouchPoints > 1)) &&
+    !("MSStream" in window);
+
+  if (isIOS) {
+    const isNonSafari =
+      /CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|Instagram|Line|MicroMessenger|WhatsApp/i.test(
+        ua
+      );
+    cachedClientPlatform = { platform: "ios", isIOSSafari: !isNonSafari };
+    return cachedClientPlatform;
+  }
+
+  if (/Android/i.test(ua)) {
+    cachedClientPlatform = { platform: "android", isIOSSafari: false };
+    return cachedClientPlatform;
+  }
+
+  cachedClientPlatform = { platform: "desktop", isIOSSafari: false };
+  return cachedClientPlatform;
 }
 
 const subscribeNoop = () => () => {};
@@ -46,7 +90,16 @@ const subscribeNoop = () => () => {};
 export function usePwaInstall(): PwaInstallState {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [acceptedInstall, setAcceptedInstall] = useState(false);
+  const [installOutcome, setInstallOutcome] = useState<
+    "idle" | "prompting" | "accepted" | "dismissed"
+  >("idle");
+  const [appInstalledEventFired, setAppInstalledEventFired] = useState(false);
+
+  const isHydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  );
 
   const isStandalone = useSyncExternalStore(
     subscribeToDisplayMode,
@@ -54,10 +107,10 @@ export function usePwaInstall(): PwaInstallState {
     () => false
   );
 
-  const platform = useSyncExternalStore(
+  const platformInfo = useSyncExternalStore(
     subscribeNoop,
     getPlatformSnapshot,
-    () => "other" as const
+    () => SERVER_PLATFORM
   );
 
   useEffect(() => {
@@ -67,7 +120,8 @@ export function usePwaInstall(): PwaInstallState {
     };
 
     const handleAppInstalled = () => {
-      setAcceptedInstall(true);
+      setAppInstalledEventFired(true);
+      setInstallOutcome("accepted");
       setDeferredPrompt(null);
     };
 
@@ -86,20 +140,25 @@ export function usePwaInstall(): PwaInstallState {
   const promptInstall = useCallback(async () => {
     if (!deferredPrompt) return "unavailable" as const;
 
+    setInstallOutcome("prompting");
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
-    setDeferredPrompt(null);
+    setInstallOutcome(outcome);
     if (outcome === "accepted") {
-      setAcceptedInstall(true);
+      setDeferredPrompt(null);
     }
     return outcome;
   }, [deferredPrompt]);
 
   return {
-    isInstalled: isStandalone || acceptedInstall,
-    isIOS: platform === "ios",
-    isAndroid: platform === "android",
+    isHydrated,
+    isInstalled: isStandalone || appInstalledEventFired,
+    platform: platformInfo.platform,
+    isIOS: platformInfo.platform === "ios",
+    isIOSSafari: platformInfo.isIOSSafari,
+    isAndroid: platformInfo.platform === "android",
     canPromptInstall: deferredPrompt !== null,
+    installOutcome,
     promptInstall,
   };
 }
