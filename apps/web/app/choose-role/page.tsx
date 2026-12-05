@@ -12,12 +12,14 @@ import {
   StaggerItem,
   StaggerList,
 } from "@/components/motion/primitives";
+import { useRedirectIfAuthenticated } from "@/hooks/use-auth-redirect";
 import { MEMBER_TYPE_META, type MemberType, setGuestMode } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const MEMBER_OPTIONS: MemberType[] = ["within", "outside", "guest"];
 
 export default function ChooseRolePage() {
+  useRedirectIfAuthenticated();
   const router = useRouter();
   const [selected, setSelected] = useState<MemberType>("within");
 

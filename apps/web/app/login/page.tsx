@@ -14,9 +14,11 @@ import {
   SPRING_SNAPPY,
   STANDARD_EASE,
 } from "@/components/motion/primitives";
-import { ApiError, authApi, setGuestMode } from "@/lib/api";
+import { useRedirectIfAuthenticated } from "@/hooks/use-auth-redirect";
+import { ApiError, authApi, markOnboardingSeen, setGuestMode } from "@/lib/api";
 
 export default function LoginPage() {
+  useRedirectIfAuthenticated();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,6 +32,7 @@ export default function LoginPage() {
 
     try {
       const { user } = await authApi.login({ email, password });
+      markOnboardingSeen();
       setGuestMode(false);
       if (user.approvalStatus === "pending") {
         router.push("/pending");
