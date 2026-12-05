@@ -19,6 +19,15 @@ const updatePhaseSchema = z.object({
   }),
 });
 
+const updatePostStatusSchema = z.object({
+  params: z.object({
+    postId: z.string().uuid("Invalid post ID"),
+  }),
+  body: z.object({
+    status: z.enum(["pending", "approved", "rejected"]),
+  }),
+});
+
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
@@ -33,4 +42,10 @@ adminRouter.patch(
   "/phase",
   validateRequest(updatePhaseSchema),
   AdminController.updateActivePhase
+);
+adminRouter.get("/posts", AdminController.listPosts);
+adminRouter.patch(
+  "/posts/:postId/status",
+  validateRequest(updatePostStatusSchema),
+  AdminController.updatePostStatus
 );

@@ -1,6 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../middlewares/error.middleware.js";
 import { NotificationModel } from "../models/notification.model.js";
+import {
+  NewsModel,
+  type PostModerationStatus,
+} from "../models/news.model.js";
 import { MAX_IMPLEMENTED_PHASE, SystemModel } from "../models/system.model.js";
 import {
   type ApprovalStatus,
@@ -132,6 +136,76 @@ export const AdminController = {
         success: true,
         message: `Live rollout set to Phase ${state.activePhase}.`,
         ...state,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listPosts(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const rawStatus =
+        typeof req.query.status === "string" ? req.query.status : "pending";
+      const status: PostModerationStatus | "all" =
+        rawStatus === "pending" ||
+        rawStatus === "approved" ||
+        rawStatus === "rejected" ||
+        rawStatus === "all"
+          ? rawStatus
+          : "pending";
+
+      const [posts, counts] = await Promise.all([
+        NewsModel.listForAdmin(status),
+        NewsModel.countByModerationStatus(),
+      ]);
+
+      res.status(200).json({
+        success: true,
+        counts,
+        posts,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async updatePostStatus(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const { postId } = req.params as { postId: string };
+      const { status } = req.body as { status: PostModerationStatus };
+
+      const updated = await NewsModel.updateModerationStatus(postId, status);
+      if (!updated) {
+        throw new AppError("Post not found", 404);
+      }
+
+      if (status === "approved" && updated.authorId) {
+        await NotificationModel.create({
+          userId: updated.authorId,
+          type: "news",
+          title: "Your post is live!",
+          body: `"${updated.title}" was approved and published to News.`,
+          targetHref: `/news/${updated.slug}`,
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        message:
+          status === "approved"
+            ? `"${updated.title}" approved and published.`
+            : status === "rejected"
+              ? `"${updated.title}" rejected.`
+              : `"${updated.title}" moved to pending.`,
+        post: updated,
       });
     } catch (error) {
       next(error);

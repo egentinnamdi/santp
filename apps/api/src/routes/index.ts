@@ -5,6 +5,7 @@ import { authRouter } from "./auth.routes.js";
 import { healthRouter } from "./health.routes.js";
 import { homeRouter } from "./home.routes.js";
 import { learnRouter } from "./learn.routes.js";
+import { newsRouter } from "./news.routes.js";
 import { notificationRouter } from "./notification.routes.js";
 import { searchRouter } from "./search.routes.js";
 import { systemRouter } from "./system.routes.js";
@@ -24,3 +25,6 @@ apiRouter.use("/search", requirePhase(2), searchRouter);
 
 // Phase 3 routes (also guarded inside learnRouter)
 apiRouter.use("/learn", learnRouter);
+
+// Phase 4 routes (guarded inside newsRouter)
+apiRouter.use("/news", newsRouter);

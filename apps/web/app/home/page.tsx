@@ -5,13 +5,14 @@ import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import {
   FadeUp,
   SPRING_SNAPPY,
   STANDARD_EASE,
 } from "@/components/motion/primitives";
+import { PullToRefresh } from "@/components/native/pull-to-refresh";
 import { BottomTabBar } from "@/components/navigation/bottom-tab-bar";
 import { triggerHaptic } from "@/components/navigation/page-top-bar";
 import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
@@ -26,6 +27,7 @@ import {
   MEMBER_TYPE_META,
   setGuestMode,
 } from "@/lib/api";
+import { getCached, setCached } from "@/lib/client-cache";
 import { cn } from "@/lib/utils";
 
 const EXPLORE_ITEMS = [
@@ -108,6 +110,7 @@ export default function HomePage() {
   const router = useRouter();
   const { isPhaseEnabled } = usePhase();
   const phase3Live = isPhaseEnabled(3);
+  const phase4Live = isPhaseEnabled(4);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [guest, setGuest] = useState(false);
   const [feed, setFeed] = useState<HomeFeedData | null>(null);
@@ -117,46 +120,62 @@ export default function HomePage() {
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const showToast = (message: string) => {
+  const showToast = useCallback((message: string) => {
     setToast(message);
     window.setTimeout(() => {
       setToast((current) => (current === message ? null : current));
     }, 2800);
-  };
+  }, []);
+
+  const loadHomeData = useCallback(async (isPullRefresh = false) => {
+    try {
+      const [meRes, feedRes] = await Promise.all([
+        authApi.getMe(),
+        homeApi.getFeed(),
+      ]);
+
+      if (meRes.authenticated && meRes.user) {
+        setUser(meRes.user);
+        setCached("auth:me", meRes.user);
+      } else {
+        setUser(null);
+        setGuest(isGuestMode());
+      }
+
+      setFeed(feedRes.data);
+      setCached("home:feed", feedRes.data);
+      if (isPullRefresh) {
+        triggerHaptic(6);
+      }
+    } catch {
+      setGuest(isGuestMode());
+      if (isPullRefresh) {
+        showToast("Could not refresh right now.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [showToast]);
 
   useEffect(() => {
     let active = true;
-
-    async function load() {
-      try {
-        const [meRes, feedRes] = await Promise.all([
-          authApi.getMe(),
-          homeApi.getFeed(),
-        ]);
-
-        if (!active) return;
-
-        if (meRes.authenticated && meRes.user) {
-          setUser(meRes.user);
-        } else {
-          setGuest(isGuestMode());
-        }
-
-        setFeed(feedRes.data);
-      } catch {
-        if (active) {
-          setGuest(isGuestMode());
-        }
-      } finally {
-        if (active) setLoading(false);
+    (async () => {
+      // Instant 0ms render from cache before background revalidation
+      const cachedUser = getCached<AuthUser>("auth:me");
+      const cachedFeed = getCached<HomeFeedData>("home:feed");
+      if (active && cachedUser) setUser(cachedUser);
+      if (active && cachedFeed) {
+        setFeed(cachedFeed);
+        setLoading(false);
       }
-    }
-
-    void load();
+      if (active) {
+        await loadHomeData(false);
+      }
+    })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadHomeData]);
 
   const handleJoinTraining = async () => {
     const training = feed?.featuredTraining;
@@ -294,8 +313,14 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Smooth Native Scroll Viewport */}
-      <div className="native-scroll min-h-0 flex-1 pb-8">
+      {/* Smooth Native Pull-to-Refresh Scroll Viewport */}
+      <PullToRefresh
+        onRefresh={() => loadHomeData(true)}
+        scrollKey="home"
+        topBgClass="bg-[#071a52]"
+        spinnerTone="light"
+        className="pb-8"
+      >
         {/* Seamless Navy Search Shelf */}
         <div className="rounded-b-[28px] bg-[#071a52] px-6 pb-5 pt-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -380,6 +405,13 @@ export default function HomePage() {
 
             {feed?.featuredTraining ? (
               <div
+                onPointerDown={() => {
+                  if (phase3Live && feed.featuredTraining) {
+                    router.prefetch(
+                      `/learn/courses/${feed.featuredTraining.slug}`
+                    );
+                  }
+                }}
                 onClick={() => {
                   if (phase3Live && feed.featuredTraining) {
                     triggerHaptic(6);
@@ -514,7 +546,11 @@ export default function HomePage() {
                 Latest news
               </h2>
               <Link
-                href="/search?type=news"
+                href={phase4Live ? "/news" : "/search?type=news"}
+                prefetch
+                onPointerDown={() =>
+                  router.prefetch(phase4Live ? "/news" : "/search?type=news")
+                }
                 className="text-[13px] font-bold text-[#0a47c2]"
               >
                 See all
@@ -522,36 +558,50 @@ export default function HomePage() {
             </div>
 
             <div className="mt-3.5 space-y-4">
-              {(feed?.latestNews ?? []).map((item) => (
-                <Link
-                  key={item.id}
-                  href={`/search?type=news&q=${encodeURIComponent(item.title)}`}
-                  className="flex items-center gap-3 rounded-[14px] transition-opacity active:opacity-80"
-                >
-                  <div className="relative h-[44px] w-[68px] shrink-0 overflow-hidden rounded-[10px] bg-[#f4f6fb]">
-                    {item.thumbnailUrl && (
-                      <Image
-                        src={item.thumbnailUrl}
-                        alt={item.title}
-                        fill
-                        className="object-cover"
-                      />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-bold text-[#111111]">
-                      {item.title}
-                    </p>
-                    <p className="mt-1 text-[11px] font-normal text-[#5b6472]">
-                      {item.authorLabel} · {formatRelativeTime(item.publishedAt)}
-                    </p>
-                  </div>
-                </Link>
-              ))}
+              {(feed?.latestNews ?? []).map((item) => {
+                const targetHref = phase4Live
+                  ? `/news/${item.slug}`
+                  : `/search?type=news&q=${encodeURIComponent(item.title)}`;
+                return (
+                  <Link
+                    key={item.id}
+                    href={targetHref}
+                    prefetch
+                    onPointerDown={() => {
+                      router.prefetch(targetHref);
+                      if (phase4Live) {
+                        setCached(`news:preview:${item.slug}`, item);
+                      }
+                    }}
+                    onClick={() => triggerHaptic(6)}
+                    className="native-press flex items-center gap-3 rounded-[14px]"
+                  >
+                    <div className="relative h-[44px] w-[68px] shrink-0 overflow-hidden rounded-[10px] bg-[#f4f6fb]">
+                      {item.thumbnailUrl && (
+                        <Image
+                          src={item.thumbnailUrl}
+                          alt={item.title}
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-bold text-[#111111]">
+                        {item.title}
+                      </p>
+                      <p className="mt-1 text-[11px] font-normal text-[#5b6472]">
+                        {item.authorLabel} · {formatRelativeTime(item.publishedAt)}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </FadeUp>
         </div>
-      </div>
+      </PullToRefresh>
 
       {/* Floating Toast */}
       <AnimatePresence>

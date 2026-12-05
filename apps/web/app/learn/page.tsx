@@ -5,13 +5,14 @@ import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import {
   FadeUp,
   SPRING_SNAPPY,
   STANDARD_EASE,
 } from "@/components/motion/primitives";
+import { PullToRefresh } from "@/components/native/pull-to-refresh";
 import { BottomTabBar } from "@/components/navigation/bottom-tab-bar";
 import { triggerHaptic } from "@/components/navigation/page-top-bar";
 import { PhaseGate } from "@/components/providers/phase-provider";
@@ -23,6 +24,7 @@ import {
   type LearnHubData,
   setGuestMode,
 } from "@/lib/api";
+import { getCached, setCached } from "@/lib/client-cache";
 import { cn } from "@/lib/utils";
 
 const SEGMENTS: Array<{ key: CourseCategory; label: string }> = [
@@ -41,38 +43,49 @@ export default function LearningHubPage() {
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const showToast = (message: string) => {
+  const showToast = useCallback((message: string) => {
     setToast(message);
     window.setTimeout(() => {
       setToast((current) => (current === message ? null : current));
     }, 2800);
-  };
+  }, []);
+
+  const loadHub = useCallback(async (isPull = false) => {
+    try {
+      const [hubRes, meRes] = await Promise.all([
+        learnApi.getHub(),
+        authApi.getMe(),
+      ]);
+      setData(hubRes.data);
+      setCached("learn:hub", hubRes.data);
+      if (meRes.authenticated && meRes.user) {
+        setUser(meRes.user);
+        setCached("auth:me", meRes.user);
+      }
+      if (isPull) triggerHaptic(6);
+    } catch {
+      showToast("Could not load Learning Hub right now.");
+    } finally {
+      setLoading(false);
+    }
+  }, [showToast]);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      try {
-        const [hubRes, meRes] = await Promise.all([
-          learnApi.getHub(),
-          authApi.getMe(),
-        ]);
-        if (!active) return;
-        setData(hubRes.data);
-        if (meRes.authenticated && meRes.user) {
-          setUser(meRes.user);
-        }
-      } catch {
-        if (active) {
-          showToast("Could not load Learning Hub right now.");
-        }
-      } finally {
-        if (active) setLoading(false);
+      const cachedHub = getCached<LearnHubData>("learn:hub");
+      const cachedUser = getCached<AuthUser>("auth:me");
+      if (active && cachedUser) setUser(cachedUser);
+      if (active && cachedHub) {
+        setData(cachedHub);
+        setLoading(false);
       }
+      if (active) await loadHub(false);
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadHub]);
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -167,8 +180,12 @@ export default function LearningHubPage() {
           </div>
         </header>
 
-        {/* Smooth Native Scroll Body */}
-        <div className="native-scroll min-h-0 flex-1 px-6 pb-8 pt-5">
+        {/* Smooth Native Pull-to-Refresh Scroll Body */}
+        <PullToRefresh
+          onRefresh={() => loadHub(true)}
+          scrollKey="learn"
+          className="px-6 pb-8 pt-5"
+        >
           {/* Courses List */}
           <section aria-label="Courses" className="space-y-3">
             {loading ? (
@@ -202,6 +219,10 @@ export default function LearningHubPage() {
                   <FadeUp key={course.id} delay={idx * 0.04}>
                     <Link
                       href={`/learn/courses/${course.slug}`}
+                      prefetch
+                      onPointerDown={() =>
+                        router.prefetch(`/learn/courses/${course.slug}`)
+                      }
                       onClick={() => triggerHaptic(6)}
                       className="native-press flex h-[96px] items-center gap-3.5 rounded-[20px] border border-[#e6e9f0] bg-white p-[11px]"
                     >
@@ -276,6 +297,10 @@ export default function LearningHubPage() {
                       <Link
                         key={group.id}
                         href={`/learn/groups/${group.slug}`}
+                        prefetch
+                        onPointerDown={() =>
+                          router.prefetch(`/learn/groups/${group.slug}`)
+                        }
                         onClick={() => triggerHaptic(6)}
                         className="native-press flex h-[58px] items-center justify-between gap-4 rounded-[16px] bg-[#f4f6fb] px-4"
                       >
@@ -323,7 +348,7 @@ export default function LearningHubPage() {
               </span>
             </Link>
           </FadeUp>
-        </div>
+        </PullToRefresh>
 
         {/* Floating Toast */}
         <AnimatePresence>

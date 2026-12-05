@@ -424,6 +424,51 @@ export interface LearnHubData {
   tutorRequestsCount: number;
 }
 
+export type NewsCategory = "academy" | "events" | "christian";
+export type PostModerationStatus = "pending" | "approved" | "rejected";
+
+export interface NewsPostDetail {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  body: string;
+  category: NewsCategory;
+  authorId: string | null;
+  authorLabel: string;
+  authorInitials: string;
+  thumbnailUrl: string | null;
+  heroVariant: "expo" | "photo";
+  heroKicker: string | null;
+  isFeatured: boolean;
+  status: PostModerationStatus;
+  likesCount: number;
+  commentsCount: number;
+  isLiked: boolean;
+  publishedAt: string;
+  createdAt: string;
+}
+
+export interface NewsCommentItem {
+  id: string;
+  postId: string;
+  parentId: string | null;
+  authorName: string;
+  authorAvatarUrl: string | null;
+  isAdminReply: boolean;
+  body: string;
+  likesCount: number;
+  isLiked: boolean;
+  createdAt: string;
+}
+
+export interface AdminPostCounts {
+  pending: number;
+  approved: number;
+  rejected: number;
+  total: number;
+}
+
 export const homeApi = {
   getFeed() {
     return apiRequest<{ success: true; data: HomeFeedData }>("/home", {
@@ -526,6 +571,104 @@ export const adminApi = {
         body: JSON.stringify({ phase }),
       }
     );
+  },
+
+  listPosts(status: PostModerationStatus | "all" = "pending") {
+    return apiRequest<{
+      success: true;
+      counts: AdminPostCounts;
+      posts: NewsPostDetail[];
+    }>(`/admin/posts?status=${encodeURIComponent(status)}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  updatePostStatus(postId: string, status: PostModerationStatus) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      post: NewsPostDetail;
+    }>(`/admin/posts/${encodeURIComponent(postId)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+  },
+};
+
+export const newsApi = {
+  listFeed(category: NewsCategory | "all" = "all") {
+    return apiRequest<{
+      success: true;
+      category: NewsCategory | "all";
+      posts: NewsPostDetail[];
+    }>(`/news?category=${encodeURIComponent(category)}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  getPost(slug: string) {
+    return apiRequest<{ success: true; post: NewsPostDetail }>(
+      `/news/${encodeURIComponent(slug)}`,
+      {
+        method: "GET",
+        cache: "no-store",
+      }
+    );
+  },
+
+  toggleLike(slug: string) {
+    return apiRequest<{ success: true; liked: boolean; likesCount: number }>(
+      `/news/${encodeURIComponent(slug)}/like`,
+      { method: "POST" }
+    );
+  },
+
+  listComments(slug: string) {
+    return apiRequest<{
+      success: true;
+      postId: string;
+      postTitle: string;
+      comments: NewsCommentItem[];
+    }>(`/news/${encodeURIComponent(slug)}/comments`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  createComment(slug: string, data: { body: string; parentId?: string | null }) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      comment: NewsCommentItem;
+    }>(`/news/${encodeURIComponent(slug)}/comments`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  toggleCommentLike(commentId: string) {
+    return apiRequest<{ success: true; liked: boolean; likesCount: number }>(
+      `/news/comments/${encodeURIComponent(commentId)}/like`,
+      { method: "POST" }
+    );
+  },
+
+  createPost(data: {
+    category: NewsCategory;
+    title: string;
+    body: string;
+    thumbnailUrl?: string | null;
+  }) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      post: NewsPostDetail;
+    }>("/news", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   },
 };
 

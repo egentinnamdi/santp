@@ -8,7 +8,7 @@ export interface PhaseDefinition {
   routes: string[];
 }
 
-export const MAX_IMPLEMENTED_PHASE = 3;
+export const MAX_IMPLEMENTED_PHASE = 4;
 
 export const PHASE_CATALOG: PhaseDefinition[] = [
   {
@@ -52,6 +52,20 @@ export const PHASE_CATALOG: PhaseDefinition[] = [
       "/learn/groups/new",
       "/learn/tutor",
       "/learn/tutor/sent",
+    ],
+  },
+  {
+    phase: 4,
+    title: "News & Posts",
+    summary:
+      "Categorized News feed, story detail with likes & share sheet, threaded comments, member post composer, and admin post moderation",
+    gitTag: "phase-4",
+    routes: [
+      "/news",
+      "/news/[slug]",
+      "/news/[slug]/comments",
+      "/news/new",
+      "/news/submitted",
     ],
   },
 ];
