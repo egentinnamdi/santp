@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { query } from "../config/db.js";
 
 export type ConversationType = "group" | "dm" | "admin";
+export type DmStatus = "pending" | "accepted" | "rejected";
 
 export interface ChatPersonItem {
   id: string;
@@ -12,6 +13,7 @@ export interface ChatPersonItem {
   role: "member" | "admin";
   lastSeenAt: string;
   isOnline: boolean;
+  conversationSlug?: string;
 }
 
 export interface ChatConversationSummary {
@@ -19,6 +21,9 @@ export interface ChatConversationSummary {
   slug: string;
   title: string;
   conversationType: ConversationType;
+  dmStatus: DmStatus;
+  initiatedBy: string | null;
+  isIncomingRequest: boolean;
   avatarInitials: string;
   avatarColor: string;
   avatarUrl: string | null;
@@ -41,7 +46,7 @@ export interface ChatMessageItem {
   createdAt: string;
 }
 
-const presenceCache = new Map<string, number>();
+const ONLINE_WINDOW_MS = 45_000;
 
 function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -57,8 +62,8 @@ function colorForUserId(id: string): string {
   return palette[sum % palette.length];
 }
 
-function isRecentlyOnline(lastSeen: Date): boolean {
-  return Date.now() - lastSeen.getTime() <= 5 * 60_000;
+function isActivelyOnline(isOnlineFlag: boolean, lastSeen: Date): boolean {
+  return isOnlineFlag && Date.now() - lastSeen.getTime() <= ONLINE_WINDOW_MS;
 }
 
 function makeDmKey(userA: string, userB: string): string {
@@ -79,6 +84,8 @@ interface ConvRow {
   slug: string;
   title: string;
   conversation_type: ConversationType;
+  dm_status: DmStatus;
+  initiated_by: string | null;
   avatar_initials: string;
   avatar_color: string;
   avatar_url: string | null;
@@ -92,9 +99,18 @@ interface ConvRow {
   peer_member_type: "within" | "outside" | "guest" | null;
   peer_role: "member" | "admin" | null;
   peer_last_seen_at: Date | null;
+  peer_is_online: boolean | null;
 }
 
-function mapConvRow(row: ConvRow): ChatConversationSummary {
+function mapConvRow(
+  row: ConvRow,
+  currentUserId: string
+): ChatConversationSummary {
+  const peerOnline =
+    row.peer_is_online && row.peer_last_seen_at
+      ? isActivelyOnline(row.peer_is_online, row.peer_last_seen_at)
+      : false;
+
   const peerUser: ChatPersonItem | null =
     row.conversation_type === "dm" && row.peer_id && row.peer_full_name
       ? {
@@ -104,55 +120,56 @@ function mapConvRow(row: ConvRow): ChatConversationSummary {
           department: row.peer_department,
           memberType: row.peer_member_type ?? "within",
           role: row.peer_role ?? "member",
-          lastSeenAt: (row.peer_last_seen_at ?? row.last_message_at).toISOString(),
-          isOnline: row.peer_last_seen_at
-            ? isRecentlyOnline(row.peer_last_seen_at)
-            : false,
+          lastSeenAt: (
+            row.peer_last_seen_at ?? row.last_message_at
+          ).toISOString(),
+          isOnline: peerOnline,
+          conversationSlug: row.slug,
         }
       : null;
+
+  const isIncomingRequest =
+    row.conversation_type === "dm" &&
+    row.dm_status === "pending" &&
+    row.initiated_by !== null &&
+    row.initiated_by !== currentUserId;
 
   return {
     id: row.id,
     slug: row.slug,
     title: peerUser ? peerUser.fullName : row.title,
     conversationType: row.conversation_type,
+    dmStatus: row.dm_status,
+    initiatedBy: row.initiated_by,
+    isIncomingRequest,
     avatarInitials: peerUser ? peerUser.initials : row.avatar_initials,
     avatarColor: peerUser ? colorForUserId(peerUser.id) : row.avatar_color,
     avatarUrl: row.avatar_url,
     studyGroupSlug: row.study_group_slug,
     peerUser,
-    lastMessagePreview: row.last_message_preview ?? "Say hello 👋",
+    lastMessagePreview: row.last_message_preview ?? "",
     lastMessageAt: row.last_message_at.toISOString(),
     unreadCount: Number.parseInt(row.unread_count, 10) || 0,
   };
 }
 
 export const ChatModel = {
-  async touchPresence(userId: string): Promise<void> {
-    const now = Date.now();
-    const last = presenceCache.get(userId) ?? 0;
-    if (now - last < 45_000) return;
-    presenceCache.set(userId, now);
-    try {
-      await query(`UPDATE users SET last_seen_at = NOW() WHERE id = $1`, [
-        userId,
-      ]);
-    } catch {
-      // Non-critical presence update
+  async setPresence(userId: string, online: boolean): Promise<void> {
+    if (online) {
+      await query(
+        `UPDATE users SET is_online = TRUE, last_seen_at = NOW() WHERE id = $1`,
+        [userId]
+      );
+    } else {
+      await query(`UPDATE users SET is_online = FALSE WHERE id = $1`, [userId]);
     }
   },
 
-  async listPeople(
-    currentUserId: string,
-    search?: string
-  ): Promise<ChatPersonItem[]> {
-    const params: unknown[] = [currentUserId];
-    let where = `WHERE id <> $1 AND approval_status <> 'rejected'`;
-    if (search && search.trim()) {
-      params.push(`%${search.trim()}%`);
-      where += ` AND (full_name ILIKE $2 OR email ILIKE $2 OR COALESCE(department, '') ILIKE $2)`;
-    }
-
+  /**
+   * Returns ONLY people who are ALREADY in the user's accepted chat list
+   * AND are actively using the app right now (is_online = TRUE within 45s).
+   */
+  async listActiveContacts(currentUserId: string): Promise<ChatPersonItem[]> {
     const res = await query<{
       id: string;
       full_name: string;
@@ -160,13 +177,25 @@ export const ChatModel = {
       member_type: "within" | "outside" | "guest";
       role: "member" | "admin";
       last_seen_at: Date;
+      is_online: boolean;
+      slug: string;
     }>(
-      `SELECT id, full_name, department, member_type, role, last_seen_at
-       FROM users
-       ${where}
-       ORDER BY last_seen_at DESC, full_name ASC
-       LIMIT 40`,
-      params
+      `SELECT DISTINCT ON (u.id)
+        u.id, u.full_name, u.department, u.member_type, u.role,
+        u.last_seen_at, u.is_online, c.slug
+       FROM chat_conversations c
+       INNER JOIN chat_participants cp_me
+         ON cp_me.conversation_id = c.id AND cp_me.user_id = $1::uuid
+       INNER JOIN chat_participants cp_peer
+         ON cp_peer.conversation_id = c.id AND cp_peer.user_id <> $1::uuid
+       INNER JOIN users u
+         ON u.id = cp_peer.user_id
+       WHERE c.conversation_type = 'dm'
+         AND c.dm_status = 'accepted'
+         AND u.is_online = TRUE
+         AND u.last_seen_at >= NOW() - INTERVAL '45 seconds'
+       ORDER BY u.id, u.last_seen_at DESC`,
+      [currentUserId]
     );
 
     return res.rows.map((u) => ({
@@ -177,18 +206,69 @@ export const ChatModel = {
       memberType: u.member_type,
       role: u.role,
       lastSeenAt: u.last_seen_at.toISOString(),
-      isOnline: isRecentlyOnline(u.last_seen_at),
+      isOnline: true,
+      conversationSlug: u.slug,
     }));
   },
 
-  async openOrCreateDirectConversation(
-    currentUserId: string,
-    targetUserId: string
-  ): Promise<ChatConversationSummary | null> {
-    const targetRes = await query<{
+  /**
+   * Returns accepted chat contacts (used e.g. for News Share sheet).
+   */
+  async listAcceptedContacts(
+    currentUserId: string
+  ): Promise<ChatPersonItem[]> {
+    const res = await query<{
       id: string;
       full_name: string;
+      department: string | null;
+      member_type: "within" | "outside" | "guest";
+      role: "member" | "admin";
+      last_seen_at: Date;
+      is_online: boolean;
+      slug: string;
     }>(
+      `SELECT DISTINCT ON (u.id)
+        u.id, u.full_name, u.department, u.member_type, u.role,
+        u.last_seen_at, u.is_online, c.slug
+       FROM chat_conversations c
+       INNER JOIN chat_participants cp_me
+         ON cp_me.conversation_id = c.id AND cp_me.user_id = $1::uuid
+       INNER JOIN chat_participants cp_peer
+         ON cp_peer.conversation_id = c.id AND cp_peer.user_id <> $1::uuid
+       INNER JOIN users u
+         ON u.id = cp_peer.user_id
+       WHERE c.conversation_type = 'dm'
+         AND c.dm_status = 'accepted'
+       ORDER BY u.id, c.last_message_at DESC`,
+      [currentUserId]
+    );
+
+    return res.rows.map((u) => ({
+      id: u.id,
+      fullName: u.full_name,
+      initials: initialsFromName(u.full_name),
+      department: u.department,
+      memberType: u.member_type,
+      role: u.role,
+      lastSeenAt: u.last_seen_at.toISOString(),
+      isOnline: isActivelyOnline(u.is_online, u.last_seen_at),
+      conversationSlug: u.slug,
+    }));
+  },
+
+  /**
+   * Opens an existing accepted/pending DM, or initiates a NEW pending DM
+   * strictly verified against a real News comment authored by targetUserId.
+   */
+  async openOrInitiateFromComment(
+    currentUserId: string,
+    targetUserId: string,
+    sourceCommentId?: string
+  ): Promise<{
+    conversation: ChatConversationSummary;
+    errorCode?: "COMMENT_REQUIRED";
+  } | null> {
+    const targetRes = await query<{ id: string; full_name: string }>(
       `SELECT id, full_name FROM users WHERE id = $1 AND approval_status <> 'rejected' LIMIT 1`,
       [targetUserId]
     );
@@ -198,42 +278,134 @@ export const ChatModel = {
     const dmKey = makeDmKey(currentUserId, targetUserId);
     const slug = makeDmSlug(dmKey);
 
-    const existing = await query<{ id: string }>(
-      `SELECT id FROM chat_conversations WHERE dm_key = $1 LIMIT 1`,
+    const existing = await query<{
+      id: string;
+      slug: string;
+      dm_status: DmStatus;
+      initiated_by: string | null;
+    }>(
+      `SELECT id, slug, dm_status, initiated_by
+       FROM chat_conversations
+       WHERE dm_key = $1
+       LIMIT 1`,
       [dmKey]
     );
 
-    let convId = existing.rows[0]?.id;
-    if (!convId) {
-      const inserted = await query<{ id: string }>(
-        `INSERT INTO chat_conversations (
-          slug, title, conversation_type, avatar_initials, avatar_color,
-          dm_key, last_message_preview, last_message_at
-        )
-        VALUES ($1, $2, 'dm', $3, $4, $5, NULL, NOW())
-        ON CONFLICT (dm_key) DO UPDATE SET dm_key = EXCLUDED.dm_key
-        RETURNING id`,
-        [
-          slug,
-          target.full_name,
-          initialsFromName(target.full_name),
-          colorForUserId(target.id),
-          dmKey,
-        ]
+    if (existing.rows[0] && existing.rows[0].dm_status !== "rejected") {
+      const resolved = await this.resolveAccessibleConversation(
+        existing.rows[0].slug,
+        currentUserId
       );
-      convId = inserted.rows[0].id;
-
-      await query(
-        `INSERT INTO chat_participants (conversation_id, user_id)
-         VALUES ($1, $2), ($1, $3)
-         ON CONFLICT DO NOTHING`,
-        [convId, currentUserId, targetUserId]
-      );
+      return resolved ? { conversation: resolved } : null;
     }
 
-    const list = await this.listConversations(currentUserId);
-    const found = list.find((c) => c.id === convId);
-    return found ?? null;
+    // Starting a new chat (or re-requesting after rejection) requires a valid news comment from targetUserId
+    if (!sourceCommentId) {
+      return null;
+    }
+
+    const commentCheck = await query<{ id: string }>(
+      `SELECT id FROM news_post_comments WHERE id = $1 AND user_id = $2 LIMIT 1`,
+      [sourceCommentId, targetUserId]
+    );
+    if (!commentCheck.rows[0]) {
+      return null;
+    }
+
+    if (existing.rows[0]) {
+      await query(
+        `UPDATE chat_conversations
+         SET dm_status = 'pending',
+             initiated_by = $2,
+             last_message_preview = NULL,
+             last_message_at = NOW()
+         WHERE id = $1`,
+        [existing.rows[0].id, currentUserId]
+      );
+      const resolved = await this.resolveAccessibleConversation(
+        existing.rows[0].slug,
+        currentUserId
+      );
+      return resolved ? { conversation: resolved } : null;
+    }
+
+    const inserted = await query<{ id: string }>(
+      `INSERT INTO chat_conversations (
+        slug, title, conversation_type, dm_status, initiated_by,
+        avatar_initials, avatar_color, dm_key, last_message_preview, last_message_at
+      )
+      VALUES ($1, $2, 'dm', 'pending', $3, $4, $5, $6, NULL, NOW())
+      ON CONFLICT (dm_key) DO UPDATE SET dm_key = EXCLUDED.dm_key
+      RETURNING id`,
+      [
+        slug,
+        target.full_name,
+        currentUserId,
+        initialsFromName(target.full_name),
+        colorForUserId(target.id),
+        dmKey,
+      ]
+    );
+
+    const convId = inserted.rows[0].id;
+    await query(
+      `INSERT INTO chat_participants (conversation_id, user_id)
+       VALUES ($1, $2), ($1, $3)
+       ON CONFLICT DO NOTHING`,
+      [convId, currentUserId, targetUserId]
+    );
+
+    const resolved = await this.resolveAccessibleConversation(
+      slug,
+      currentUserId
+    );
+    return resolved ? { conversation: resolved } : null;
+  },
+
+  async respondToChatRequest(
+    slug: string,
+    recipientUserId: string,
+    action: "accept" | "reject"
+  ): Promise<{
+    conversation: ChatConversationSummary;
+    initiatorUserId: string;
+  } | null> {
+    const conv = await this.resolveAccessibleConversation(
+      slug,
+      recipientUserId
+    );
+    if (
+      !conv ||
+      conv.conversationType !== "dm" ||
+      conv.dmStatus !== "pending" ||
+      !conv.initiatedBy ||
+      conv.initiatedBy === recipientUserId
+    ) {
+      return null;
+    }
+
+    const nextStatus: DmStatus = action === "accept" ? "accepted" : "rejected";
+    await query(
+      `UPDATE chat_conversations
+       SET dm_status = $2
+       WHERE id = $1`,
+      [conv.id, nextStatus]
+    );
+
+    if (action === "accept") {
+      await this.markRead(conv.id, recipientUserId);
+    }
+
+    const updated = await this.resolveAccessibleConversation(
+      slug,
+      recipientUserId
+    );
+    if (!updated) return null;
+
+    return {
+      conversation: updated,
+      initiatorUserId: conv.initiatedBy,
+    };
   },
 
   async listConversations(
@@ -255,8 +427,8 @@ export const ChatModel = {
 
     const res = await query<ConvRow>(
       `SELECT
-        c.id, c.slug, c.title, c.conversation_type, c.avatar_initials,
-        c.avatar_color, c.avatar_url, c.study_group_slug,
+        c.id, c.slug, c.title, c.conversation_type, c.dm_status, c.initiated_by,
+        c.avatar_initials, c.avatar_color, c.avatar_url, c.study_group_slug,
         c.last_message_preview, c.last_message_at,
         peer.id AS peer_id,
         peer.full_name AS peer_full_name,
@@ -264,6 +436,7 @@ export const ChatModel = {
         peer.member_type AS peer_member_type,
         peer.role AS peer_role,
         peer.last_seen_at AS peer_last_seen_at,
+        peer.is_online AS peer_is_online,
         (
           SELECT COUNT(*)
           FROM chat_messages m
@@ -287,6 +460,13 @@ export const ChatModel = {
              SELECT 1 FROM chat_participants cp_me
              WHERE cp_me.conversation_id = c.id AND cp_me.user_id = $1::uuid
            )
+           AND (
+             c.dm_status = 'accepted'
+             OR (
+               c.dm_status = 'pending'
+               AND c.last_message_preview IS NOT NULL
+             )
+           )
          )
          OR c.conversation_type = 'group'
        )
@@ -296,7 +476,7 @@ export const ChatModel = {
       params
     );
 
-    return res.rows.map(mapConvRow);
+    return res.rows.map((row) => mapConvRow(row, currentUserId));
   },
 
   async ensureGroupConversation(slug: string): Promise<string | null> {
@@ -306,7 +486,6 @@ export const ChatModel = {
     );
     if (existing.rows[0]) return existing.rows[0].id;
 
-    // Auto-provision empty real group room for any Phase 3 study/training/tutorial group
     const groupRes = await query<{
       slug: string;
       name: string;
@@ -320,10 +499,10 @@ export const ChatModel = {
 
     const inserted = await query<{ id: string }>(
       `INSERT INTO chat_conversations (
-        slug, title, conversation_type, avatar_initials, avatar_color,
+        slug, title, conversation_type, dm_status, avatar_initials, avatar_color,
         study_group_slug, last_message_preview, last_message_at
       )
-      VALUES ($1, $2, 'group', $3, $4, $1, NULL, NOW())
+      VALUES ($1, $2, 'group', 'accepted', $3, $4, $1, NULL, NOW())
       ON CONFLICT (slug) DO UPDATE SET title = EXCLUDED.title
       RETURNING id`,
       [
@@ -346,8 +525,8 @@ export const ChatModel = {
 
     const res = await query<ConvRow>(
       `SELECT
-        c.id, c.slug, c.title, c.conversation_type, c.avatar_initials,
-        c.avatar_color, c.avatar_url, c.study_group_slug,
+        c.id, c.slug, c.title, c.conversation_type, c.dm_status, c.initiated_by,
+        c.avatar_initials, c.avatar_color, c.avatar_url, c.study_group_slug,
         c.last_message_preview, c.last_message_at,
         peer.id AS peer_id,
         peer.full_name AS peer_full_name,
@@ -355,6 +534,7 @@ export const ChatModel = {
         peer.member_type AS peer_member_type,
         peer.role AS peer_role,
         peer.last_seen_at AS peer_last_seen_at,
+        peer.is_online AS peer_is_online,
         '0'::text AS unread_count
        FROM chat_conversations c
        LEFT JOIN chat_participants cp_other
@@ -376,7 +556,7 @@ export const ChatModel = {
     );
 
     const row = res.rows[0];
-    return row ? mapConvRow(row) : null;
+    return row ? mapConvRow(row, currentUserId) : null;
   },
 
   async markRead(conversationId: string, userId: string): Promise<void> {
@@ -485,12 +665,33 @@ export const ChatModel = {
     message: ChatMessageItem;
     peerUserId: string | null;
     conversationSlug: string;
+    dmStatus: DmStatus;
   } | null> {
     const conversation = await this.resolveAccessibleConversation(
       input.slug,
       input.userId
     );
     if (!conversation) return null;
+
+    if (
+      conversation.conversationType === "dm" &&
+      conversation.dmStatus === "rejected"
+    ) {
+      throw Object.assign(new Error("This chat request was declined."), {
+        statusCode: 403,
+      });
+    }
+
+    if (
+      conversation.conversationType === "dm" &&
+      conversation.dmStatus === "pending" &&
+      conversation.initiatedBy !== input.userId
+    ) {
+      throw Object.assign(
+        new Error("Accept this chat request first to reply."),
+        { statusCode: 403 }
+      );
+    }
 
     const inserted = await query<{
       id: string;
@@ -544,6 +745,7 @@ export const ChatModel = {
       },
       peerUserId: conversation.peerUser?.id ?? null,
       conversationSlug: conversation.slug,
+      dmStatus: conversation.dmStatus,
     };
   },
 };

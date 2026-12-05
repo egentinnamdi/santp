@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { STANDARD_EASE } from "@/components/motion/primitives";
+import { chatsApi } from "@/lib/api";
 
 const CORE_ROUTES = [
   "/home",
@@ -23,6 +24,7 @@ const CORE_ROUTES = [
  * 1. Aggressively prefetches core app tabs/screens during browser idle time so tab switches are 0ms.
  * 2. Shows an instant 2px native top progress hairline on route transitions.
  * 3. Displays a sleek non-blocking offline / back-online native status pill when connectivity changes.
+ * 4. Keeps real-time in-app presence synced and immediately marks the user offline when leaving the app.
  */
 export function NativeAddons() {
   const router = useRouter();
@@ -101,6 +103,40 @@ export function NativeAddons() {
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
+    };
+  }, []);
+
+  // 4. Real-time active app presence heartbeat + instant offline beacon on app leave
+  useEffect(() => {
+    const pingOnline = () => {
+      if (document.visibilityState === "visible") {
+        void chatsApi.heartbeatPresence();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void chatsApi.heartbeatPresence();
+      } else {
+        chatsApi.sendOfflineBeacon();
+      }
+    };
+
+    const handleLeave = () => {
+      chatsApi.sendOfflineBeacon();
+    };
+
+    pingOnline();
+    const interval = window.setInterval(pingOnline, 20_000);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handleLeave);
+    window.addEventListener("beforeunload", handleLeave);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handleLeave);
+      window.removeEventListener("beforeunload", handleLeave);
     };
   }, []);
 

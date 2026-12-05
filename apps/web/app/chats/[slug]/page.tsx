@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, X } from "lucide-react";
+import { Check, FileText, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -96,13 +96,13 @@ function ChatThreadContent() {
     useState<ChatConversationSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [connectedLive, setConnectedLive] = useState(false);
   const [draft, setDraft] = useState(prefillText);
   const [pendingAttachment, setPendingAttachment] = useState<string | null>(
     null
   );
   const [attachOpen, setAttachOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  const [responding, setResponding] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -189,10 +189,6 @@ function ChatThreadContent() {
       const url = chatsApi.getThreadStreamUrl(slug, latestCursorRef.current);
       es = new EventSource(url, { withCredentials: true });
 
-      es.onopen = () => {
-        if (!disposed) setConnectedLive(true);
-      };
-
       es.addEventListener("messages", (event) => {
         try {
           const payload = JSON.parse((event as MessageEvent).data) as {
@@ -223,6 +219,20 @@ function ChatThreadContent() {
         }
       });
 
+      es.addEventListener("meta", (event) => {
+        try {
+          const payload = JSON.parse((event as MessageEvent).data) as {
+            conversation?: ChatConversationSummary;
+          };
+          if (payload.conversation) {
+            setConversation(payload.conversation);
+            setCached(`chat:meta:${slug}`, payload.conversation);
+          }
+        } catch {
+          // Ignore malformed meta event
+        }
+      });
+
       es.addEventListener("reconnect", (event) => {
         try {
           const payload = JSON.parse((event as MessageEvent).data) as {
@@ -239,7 +249,6 @@ function ChatThreadContent() {
       });
 
       es.onerror = () => {
-        setConnectedLive(false);
         es?.close();
         if (!disposed) {
           reconnectTimer = window.setTimeout(connect, 2000);
@@ -251,7 +260,6 @@ function ChatThreadContent() {
 
     return () => {
       disposed = true;
-      setConnectedLive(false);
       es?.close();
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
     };
@@ -272,15 +280,27 @@ function ChatThreadContent() {
     return groups;
   }, [messages]);
 
-  const handleOpenSenderDm = async (senderUserId: string, senderName: string) => {
-    if (!phase6Live) return;
-    triggerHaptic(6);
+  const handleRespondInThread = async (action: "accept" | "reject") => {
+    if (!conversation || responding) return;
+    triggerHaptic(10);
+    setResponding(true);
     try {
-      const res = await chatsApi.openDirectChat(senderUserId);
-      setCached(`chat:meta:${res.conversation.slug}`, res.conversation);
-      router.push(`/chats/${res.conversation.slug}`);
-    } catch {
-      showToast(`Could not open direct chat with ${senderName}.`);
+      const res = await chatsApi.respondToRequest(conversation.slug, action);
+      invalidateCache("chats:inbox");
+      if (action === "accept") {
+        setConversation(res.conversation);
+        setCached(`chat:meta:${slug}`, res.conversation);
+        showToast(`${conversation.title} added to your chat list.`);
+      } else {
+        showToast(`Declined chat from ${conversation.title}.`);
+        router.replace("/chats");
+      }
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Could not update request."
+      );
+    } finally {
+      setResponding(false);
     }
   };
 
@@ -345,13 +365,9 @@ function ChatThreadContent() {
 
   const headerSubtitle = conversation?.peerUser
     ? conversation.peerUser.isOnline
-      ? "Online now"
-      : conversation.peerUser.department || "Direct message"
-    : conversation?.conversationType === "group"
-      ? connectedLive
-        ? "Live group chat"
-        : "Group chat"
-      : "";
+      ? "Active now"
+      : "Offline"
+    : "";
 
   return (
     <PhaseGate minPhase={5} title="Chats Paused">
@@ -391,7 +407,7 @@ function ChatThreadContent() {
             </h1>
             {headerSubtitle && (
               <p className="mt-0.5 flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#5b6472]">
-                {(conversation?.peerUser?.isOnline || connectedLive) && (
+                {conversation?.peerUser?.isOnline && (
                   <span className="size-1.5 rounded-full bg-[#22a052]" />
                 )}
                 <span className="truncate">{headerSubtitle}</span>
@@ -486,18 +502,9 @@ function ChatThreadContent() {
                         )}
                       >
                         {showSender && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleOpenSenderDm(
-                                msg.senderUserId,
-                                msg.senderName
-                              )
-                            }
-                            className="mb-1 cursor-pointer pl-3.5 text-[11px] font-bold text-[#0a47c2] hover:underline"
-                          >
+                          <span className="mb-1 pl-3.5 text-[11px] font-bold text-[#0a47c2]">
                             {msg.senderName}
-                          </button>
+                          </span>
                         )}
 
                         <div
@@ -537,7 +544,29 @@ function ChatThreadContent() {
           <div ref={scrollEndRef} />
         </div>
 
-        {/* Fixed Bottom Message Composer */}
+        {/* Fixed Bottom Message Composer or Accept/Reject Controls */}
+        {conversation?.isIncomingRequest ? (
+          <div className="native-chrome pwa-safe-bottom z-30 flex shrink-0 items-center justify-center gap-5 border-t border-[#f0f2f7] bg-white/95 px-6 pt-3.5 backdrop-blur-md">
+            <button
+              type="button"
+              disabled={responding}
+              aria-label="Accept chat"
+              onClick={() => void handleRespondInThread("accept")}
+              className="native-press flex size-[48px] cursor-pointer items-center justify-center rounded-full bg-[#2e9e2e] text-white shadow-sm disabled:opacity-50"
+            >
+              <Check className="size-5 stroke-[2.8]" />
+            </button>
+            <button
+              type="button"
+              disabled={responding}
+              aria-label="Reject chat"
+              onClick={() => void handleRespondInThread("reject")}
+              className="native-press flex size-[48px] cursor-pointer items-center justify-center rounded-full bg-[#d92d20] text-white shadow-sm disabled:opacity-50"
+            >
+              <X className="size-5 stroke-[2.8]" />
+            </button>
+          </div>
+        ) : (
         <form
           onSubmit={(e) => void handleSend(e)}
           className="native-chrome pwa-safe-bottom z-30 shrink-0 border-t border-[#f0f2f7] bg-white/95 px-6 pt-3 backdrop-blur-md"
@@ -605,6 +634,7 @@ function ChatThreadContent() {
             </button>
           </div>
         </form>
+        )}
 
         {/* Quick Attachment Sheet */}
         <AnimatePresence>

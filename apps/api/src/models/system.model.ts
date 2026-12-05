@@ -80,7 +80,7 @@ export const PHASE_CATALOG: PhaseDefinition[] = [
     phase: 6,
     title: "Real-Time User Chats",
     summary:
-      "Real user-to-user DMs backed strictly by registered accounts, live SSE real-time messaging & inbox updates, people directory search, and click-to-chat from News comments",
+      "Real-time SSE user chats, active-in-app presence for chat contacts, comment-initiated DMs with accept/reject requests & sender notifications",
     gitTag: "phase-6",
     routes: ["/chats", "/chats/[slug]", "/news/[slug]/comments", "/search"],
   },

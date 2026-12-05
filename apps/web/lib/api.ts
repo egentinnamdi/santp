@@ -472,6 +472,7 @@ export interface AdminPostCounts {
 }
 
 export type ConversationType = "group" | "dm" | "admin";
+export type DmStatus = "pending" | "accepted" | "rejected";
 
 export interface ChatPersonItem {
   id: string;
@@ -482,6 +483,7 @@ export interface ChatPersonItem {
   role: "member" | "admin";
   lastSeenAt: string;
   isOnline: boolean;
+  conversationSlug?: string;
 }
 
 export interface ChatConversationSummary {
@@ -489,6 +491,9 @@ export interface ChatConversationSummary {
   slug: string;
   title: string;
   conversationType: ConversationType;
+  dmStatus: DmStatus;
+  initiatedBy: string | null;
+  isIncomingRequest: boolean;
   avatarInitials: string;
   avatarColor: string;
   avatarUrl: string | null;
@@ -721,32 +726,64 @@ export const chatsApi = {
       success: true;
       authenticated: boolean;
       conversations: ChatConversationSummary[];
-      people: ChatPersonItem[];
+      activeNow: ChatPersonItem[];
     }>(`/chats${queryStr}`, {
       method: "GET",
       cache: "no-store",
     });
   },
 
-  listPeople(q?: string) {
-    const queryStr = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+  listPeople() {
     return apiRequest<{
       success: true;
       people: ChatPersonItem[];
-    }>(`/chats/people${queryStr}`, {
+    }>("/chats/people", {
       method: "GET",
       cache: "no-store",
     });
   },
 
-  openDirectChat(targetUserId: string) {
+  openDirectChat(targetUserId: string, sourceCommentId?: string) {
     return apiRequest<{
       success: true;
       conversation: ChatConversationSummary;
     }>("/chats/dm", {
       method: "POST",
-      body: JSON.stringify({ targetUserId }),
+      body: JSON.stringify({ targetUserId, sourceCommentId }),
     });
+  },
+
+  respondToRequest(slug: string, action: "accept" | "reject") {
+    return apiRequest<{
+      success: true;
+      action: "accept" | "reject";
+      conversation: ChatConversationSummary;
+    }>(`/chats/${encodeURIComponent(slug)}/request`, {
+      method: "PATCH",
+      body: JSON.stringify({ action }),
+    });
+  },
+
+  heartbeatPresence() {
+    return fetch(resolveApiUrl("/chats/presence"), {
+      method: "POST",
+      credentials: "include",
+      keepalive: true,
+    }).catch(() => {});
+  },
+
+  sendOfflineBeacon() {
+    if (typeof navigator === "undefined") return;
+    const url = resolveApiUrl("/chats/presence/offline");
+    if ("sendBeacon" in navigator) {
+      navigator.sendBeacon(url);
+    } else {
+      fetch(url, {
+        method: "POST",
+        credentials: "include",
+        keepalive: true,
+      }).catch(() => {});
+    }
   },
 
   getThread(slug: string) {

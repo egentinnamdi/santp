@@ -8,6 +8,13 @@ import { validateRequest } from "../middlewares/validate.middleware.js";
 const openDmSchema = z.object({
   body: z.object({
     targetUserId: z.string().uuid("Invalid user ID"),
+    sourceCommentId: z.string().uuid("Invalid comment ID").optional(),
+  }),
+});
+
+const respondRequestSchema = z.object({
+  body: z.object({
+    action: z.enum(["accept", "reject"]),
   }),
 });
 
@@ -27,11 +34,23 @@ export const chatRouter = Router();
 chatRouter.use(requirePhase(5));
 
 chatRouter.get("/", optionalAuth, ChatController.listConversations);
+chatRouter.post(
+  "/presence",
+  requirePhase(6),
+  optionalAuth,
+  ChatController.heartbeatPresence
+);
+chatRouter.post(
+  "/presence/offline",
+  requirePhase(6),
+  optionalAuth,
+  ChatController.setOfflinePresence
+);
 chatRouter.get(
   "/people",
   requirePhase(6),
   requireAuth,
-  ChatController.listPeople
+  ChatController.listAcceptedContacts
 );
 chatRouter.post(
   "/dm",
@@ -48,6 +67,13 @@ chatRouter.get(
 );
 
 chatRouter.get("/:slug", requireAuth, ChatController.getThread);
+chatRouter.patch(
+  "/:slug/request",
+  requirePhase(6),
+  requireAuth,
+  validateRequest(respondRequestSchema),
+  ChatController.respondToRequest
+);
 chatRouter.get(
   "/:slug/stream",
   requirePhase(6),

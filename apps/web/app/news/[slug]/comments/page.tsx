@@ -202,7 +202,10 @@ export default function NewsCommentsPage() {
 
     setStartingDm(true);
     try {
-      const res = await chatsApi.openDirectChat(comment.authorUserId);
+      const res = await chatsApi.openDirectChat(
+        comment.authorUserId,
+        comment.id
+      );
       setCached(`chat:meta:${res.conversation.slug}`, res.conversation);
       setSelectedProfile(null);
       router.push(`/chats/${res.conversation.slug}`);
@@ -315,16 +318,6 @@ export default function NewsCommentsPage() {
             >
               Reply
             </button>
-            {canMessage && (
-              <button
-                type="button"
-                onClick={() => void handleStartDirectChat(item)}
-                className="native-press inline-flex cursor-pointer items-center gap-1 text-[#0a47c2]"
-              >
-                <MessageCircle className="size-3" />
-                Chat
-              </button>
-            )}
           </div>
         </div>
       </div>
