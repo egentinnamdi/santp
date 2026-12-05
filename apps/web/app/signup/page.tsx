@@ -46,7 +46,7 @@ function SignUpForm() {
     setSubmitting(true);
 
     try {
-      await authApi.signup({
+      const res = await authApi.signup({
         fullName,
         email,
         password,
@@ -56,9 +56,26 @@ function SignUpForm() {
       });
       markOnboardingSeen();
       setGuestMode(false);
-      router.push("/pending");
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem("santp_pending_verify_email", res.email);
+      }
+      router.push(`/verify-email?email=${encodeURIComponent(res.email)}`);
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.code === "EMAIL_NOT_VERIFIED") {
+          const pendingEmail =
+            (err.details as { email?: string } | undefined)?.email || email;
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(
+              "santp_pending_verify_email",
+              pendingEmail
+            );
+          }
+          router.push(
+            `/verify-email?email=${encodeURIComponent(pendingEmail)}`
+          );
+          return;
+        }
         setError(err.message);
       } else {
         setError("Could not create your account. Please try again.");

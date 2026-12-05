@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import { BackButton, HomeButton } from "@/components/auth/nav-buttons";
 import {
@@ -11,8 +11,13 @@ import {
   ScalePop,
   SPRING_SNAPPY,
 } from "@/components/motion/primitives";
+import { ApiError, authApi } from "@/lib/api";
 
 const subscribeNoop = () => () => {};
+
+function getResetEmail(): string {
+  return window.sessionStorage.getItem("santp_reset_email") ?? "";
+}
 
 function getDevResetPath(): string | null {
   if (process.env.NODE_ENV !== "development") return null;
@@ -20,11 +25,48 @@ function getDevResetPath(): string | null {
 }
 
 export default function ResetLinkSentPage() {
+  const resetEmail = useSyncExternalStore(
+    subscribeNoop,
+    getResetEmail,
+    () => ""
+  );
   const devResetPath = useSyncExternalStore(
     subscribeNoop,
     getDevResetPath,
     () => null
   );
+
+  const [cooldown, setCooldown] = useState(60);
+  const [resending, setResending] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
+
+  const handleResend = async () => {
+    if (!resetEmail || cooldown > 0 || resending) return;
+    setResending(true);
+    setStatusMessage(null);
+
+    try {
+      await authApi.forgotPassword(resetEmail);
+      setStatusMessage("Reset link resent! Check your inbox.");
+      setCooldown(60);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setStatusMessage(err.message);
+      } else {
+        setStatusMessage("Could not resend reset link right now.");
+      }
+    } finally {
+      setResending(false);
+    }
+  };
 
   return (
     <MobileShell surface="white" className="justify-between px-6 pb-8 pt-6">
@@ -35,7 +77,7 @@ export default function ResetLinkSentPage() {
         </header>
 
         {/* Concentric circles + orange mail badge */}
-        <div className="mt-14 flex flex-col items-center">
+        <div className="mt-12 flex flex-col items-center">
           <div className="relative flex size-[240px] items-center justify-center">
             <div
               aria-hidden="true"
@@ -70,14 +112,46 @@ export default function ResetLinkSentPage() {
             />
           </div>
 
-          <FadeUp delay={0.16}>
-            <h1 className="mt-11 text-center text-[26px] font-extrabold text-[#071a52]">
+          <FadeUp delay={0.16} className="text-center">
+            <h1 className="mt-10 text-center text-[26px] font-extrabold text-[#071a52]">
               Check your email.
             </h1>
-            <p className="mt-2.5 text-center text-[13px] font-normal text-[#5b6472]">
-              Open the link to set a new password.
+            <p className="mt-2.5 max-w-[310px] text-center text-[13px] font-normal leading-relaxed text-[#5b6472]">
+              {resetEmail ? (
+                <>
+                  We sent a reset link to{" "}
+                  <strong className="font-bold text-[#111111]">
+                    {resetEmail}
+                  </strong>
+                  . Open it to set a new password.
+                </>
+              ) : (
+                "Open the link to set a new password."
+              )}
             </p>
           </FadeUp>
+
+          {resetEmail && (
+            <FadeUp delay={0.2} className="mt-5 text-center">
+              <button
+                type="button"
+                disabled={cooldown > 0 || resending}
+                onClick={() => void handleResend()}
+                className="cursor-pointer text-[13px] font-bold text-[#0a47c2] disabled:cursor-not-allowed disabled:text-[#8a94a6]"
+              >
+                {resending
+                  ? "Resending..."
+                  : cooldown > 0
+                    ? `Resend link in ${cooldown}s`
+                    : "Resend reset link"}
+              </button>
+              {statusMessage && (
+                <p className="mt-2 text-[12px] font-semibold text-[#1c6b1c]">
+                  {statusMessage}
+                </p>
+              )}
+            </FadeUp>
+          )}
 
           {devResetPath && (
             <FadeUp delay={0.22}>

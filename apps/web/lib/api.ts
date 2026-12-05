@@ -10,18 +10,27 @@ export interface AuthUser {
   registrationNumber: string | null;
   approvalStatus: ApprovalStatus;
   role: "member" | "admin";
+  emailVerified: boolean;
+  emailVerifiedAt: string | null;
   approvedAt: string | null;
   createdAt: string;
 }
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
   details?: unknown;
 
-  constructor(message: string, status: number, details?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    details?: unknown,
+    code?: string
+  ) {
     super(message);
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -64,6 +73,8 @@ async function apiRequest<T>(
 
   const payload = (await response.json().catch(() => ({}))) as {
     message?: string;
+    code?: string;
+    details?: unknown;
     errors?: { fieldErrors?: Record<string, string[]>; formErrors?: string[] };
   };
 
@@ -75,7 +86,12 @@ async function apiRequest<T>(
       fieldError ||
       payload.message ||
       "Something went wrong. Please try again.";
-    throw new ApiError(message, response.status, payload.errors);
+    throw new ApiError(
+      message,
+      response.status,
+      payload.details ?? payload.errors,
+      payload.code
+    );
   }
 
   return payload as T;
@@ -92,11 +108,33 @@ export interface SignupPayload {
 
 export const authApi = {
   signup(data: SignupPayload) {
+    return apiRequest<{
+      success: true;
+      requiresVerification: true;
+      email: string;
+      message: string;
+    }>("/auth/signup", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  verifyEmail(data: { email: string; code: string }) {
     return apiRequest<{ success: true; message: string; user: AuthUser }>(
-      "/auth/signup",
+      "/auth/verify-email",
       {
         method: "POST",
         body: JSON.stringify(data),
+      }
+    );
+  },
+
+  resendVerification(email: string) {
+    return apiRequest<{ success: true; message: string }>(
+      "/auth/resend-verification",
+      {
+        method: "POST",
+        body: JSON.stringify({ email }),
       }
     );
   },
