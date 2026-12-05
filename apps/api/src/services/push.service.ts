@@ -71,9 +71,11 @@ export const pushService = {
       p256dh: string;
       auth: string;
     }>(
-      `SELECT id, endpoint, p256dh, auth
-       FROM push_subscriptions
-       WHERE user_id = $1::uuid`,
+      `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
+       FROM push_subscriptions ps
+       INNER JOIN users u ON u.id = ps.user_id
+       WHERE ps.user_id = $1::uuid
+         AND COALESCE(u.push_notifications_enabled, TRUE) = TRUE`,
       [userId]
     );
 

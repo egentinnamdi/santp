@@ -9,6 +9,7 @@ import { learnRouter } from "./learn.routes.js";
 import { newsRouter } from "./news.routes.js";
 import { notificationRouter } from "./notification.routes.js";
 import { paymentRouter } from "./payment.routes.js";
+import { profileRouter } from "./profile.routes.js";
 import { searchRouter } from "./search.routes.js";
 import { systemRouter } from "./system.routes.js";
 
@@ -36,3 +37,6 @@ apiRouter.use("/chats", chatRouter);
 
 // Phase 7 routes (Figma 06 Payments — guarded inside paymentRouter)
 apiRouter.use("/payments", paymentRouter);
+
+// Phase 8 routes (Figma 07 Profile, settings & help — guarded inside profileRouter)
+apiRouter.use("/profile", profileRouter);

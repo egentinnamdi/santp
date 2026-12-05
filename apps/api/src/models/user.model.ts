@@ -14,6 +14,8 @@ export interface UserRow {
   registration_number: string | null;
   approval_status: ApprovalStatus;
   role: UserRole;
+  avatar_url?: string | null;
+  push_notifications_enabled?: boolean;
   email_verified_at: Date | null;
   approved_at: Date | null;
   created_at: Date;
@@ -29,6 +31,8 @@ export interface PublicUser {
   registrationNumber: string | null;
   approvalStatus: ApprovalStatus;
   role: UserRole;
+  avatarUrl: string | null;
+  pushNotificationsEnabled: boolean;
   emailVerified: boolean;
   emailVerifiedAt: string | null;
   approvedAt: string | null;
@@ -45,6 +49,8 @@ export function toPublicUser(row: UserRow): PublicUser {
     registrationNumber: row.registration_number,
     approvalStatus: row.approval_status,
     role: row.role,
+    avatarUrl: row.avatar_url ?? null,
+    pushNotificationsEnabled: row.push_notifications_enabled ?? true,
     emailVerified: Boolean(row.email_verified_at),
     emailVerifiedAt: row.email_verified_at
       ? row.email_verified_at.toISOString()
