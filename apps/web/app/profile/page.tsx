@@ -358,13 +358,12 @@ export default function ProfilePage() {
                     />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic(6);
-                      showToast("Careers arrives in Phase 12.");
-                    }}
-                    className="native-press flex h-[68px] w-full cursor-pointer items-center justify-between text-left"
+                  <Link
+                    href="/careers"
+                    prefetch
+                    onPointerDown={() => router.prefetch("/careers")}
+                    onClick={() => triggerHaptic(6)}
+                    className="native-press flex h-[68px] w-full items-center justify-between text-left"
                   >
                     <div className="flex min-w-0 items-center gap-3.5">
                       <div className="flex size-[44px] shrink-0 items-center justify-center rounded-[14px] bg-[#7a54c7]">
@@ -394,7 +393,7 @@ export default function ProfilePage() {
                       unoptimized
                       className="size-[20px] shrink-0"
                     />
-                  </button>
+                  </Link>
                 </div>
               </FadeUp>
             )}

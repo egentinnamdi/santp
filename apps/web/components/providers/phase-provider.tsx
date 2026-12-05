@@ -13,7 +13,7 @@ import { MobileShell } from "@/components/auth/mobile-shell";
 import { type PhaseInfo, type PhaseState, systemApi } from "@/lib/api";
 
 const PHASE_STORAGE_KEY = "santp_active_phase";
-const DEFAULT_MAX_PHASE = 6;
+const DEFAULT_MAX_PHASE = 15;
 
 interface PhaseContextValue {
   activePhase: number;

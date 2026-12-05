@@ -8,7 +8,7 @@ export interface PhaseDefinition {
   routes: string[];
 }
 
-export const MAX_IMPLEMENTED_PHASE = 8;
+export const MAX_IMPLEMENTED_PHASE = 15;
 
 export const PHASE_CATALOG: PhaseDefinition[] = [
   {
@@ -110,6 +110,117 @@ export const PHASE_CATALOG: PhaseDefinition[] = [
       "/profile/edit",
       "/profile/password",
       "/profile/help",
+    ],
+  },
+  {
+    phase: 9,
+    title: "Innovation Showcase & Competitions",
+    summary:
+      "Student project gallery, project detail with live applause toggle, competitions hub, entry submission with full-screen work preview, and submission receipt",
+    gitTag: "phase-9",
+    routes: [
+      "/showcase",
+      "/showcase/projects/[slug]",
+      "/showcase/competitions",
+      "/showcase/competitions/[slug]",
+      "/showcase/competitions/[slug]/submit",
+      "/showcase/submitted",
+    ],
+  },
+  {
+    phase: 10,
+    title: "Pageant",
+    summary:
+      "Miss & Mr SANTP Academy contestants, atomic 1-free-vote-per-category enforcement + paid vote bundles, live leaderboard podium, and awards archive",
+    gitTag: "phase-10",
+    routes: [
+      "/pageant",
+      "/pageant/contestants/[slug]",
+      "/pageant/contestants/[slug]/vote",
+      "/pageant/voted",
+      "/pageant/leaderboard",
+      "/pageant/awards",
+    ],
+  },
+  {
+    phase: 11,
+    title: "Marketplace",
+    summary:
+      "Campus items & accommodation listings with search, item/lodge detail views, seller verification application, and new listing creation with photo uploads",
+    gitTag: "phase-11",
+    routes: [
+      "/marketplace",
+      "/marketplace/items/[slug]",
+      "/marketplace/lodges/[slug]",
+      "/marketplace/seller",
+      "/marketplace/seller/pending",
+      "/marketplace/new",
+    ],
+  },
+  {
+    phase: 12,
+    title: "Careers",
+    summary:
+      "Jobs, IT placements, and Skills for hire directory, in-app job applications, student talent profiles, and post-a-job workflow",
+    gitTag: "phase-12",
+    routes: [
+      "/careers",
+      "/careers/jobs/[slug]",
+      "/careers/jobs/[slug]/apply",
+      "/careers/applied",
+      "/careers/talent/[slug]",
+      "/careers/post",
+    ],
+  },
+  {
+    phase: 13,
+    title: "Health & Sports",
+    summary:
+      "Campus sports teams & join requests, match fixtures, 30-day fitness challenge enrollment, and health outreach checkup booking",
+    gitTag: "phase-13",
+    routes: [
+      "/health-sports",
+      "/health-sports/teams",
+      "/health-sports/teams/[slug]",
+      "/health-sports/fixtures",
+      "/health-sports/challenge",
+      "/health-sports/outreach",
+      "/health-sports/outreach/book",
+      "/health-sports/outreach/booked",
+    ],
+  },
+  {
+    phase: 14,
+    title: "Entertainment & Quiz",
+    summary:
+      "Campus events & QR ticket issuance, server-graded interactive campus quiz with results, and campus music/media player",
+    gitTag: "phase-14",
+    routes: [
+      "/entertainment",
+      "/entertainment/events",
+      "/entertainment/events/[slug]",
+      "/entertainment/events/[slug]/ticket",
+      "/entertainment/tickets/[code]",
+      "/entertainment/quiz",
+      "/entertainment/quiz/result",
+      "/entertainment/media",
+    ],
+  },
+  {
+    phase: 15,
+    title: "Gallery, Campaigns & Adverts",
+    summary:
+      "Campus photo gallery & fullscreen viewer, student campaigns with live support pledges, self-serve advert placements & My Adverts tracking",
+    gitTag: "phase-15",
+    routes: [
+      "/gallery",
+      "/gallery/photos/[id]",
+      "/gallery/campaigns",
+      "/gallery/campaigns/[slug]",
+      "/gallery/advertise",
+      "/gallery/advertise/new",
+      "/gallery/advertise/submitted",
+      "/gallery/advertise/mine",
     ],
   },
 ];
