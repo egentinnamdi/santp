@@ -25,13 +25,35 @@ export class ApiError extends Error {
   }
 }
 
-const API_BASE = "/api/v1";
+const API_PREFIX = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+
+/**
+ * Resolves the API URL for both browser and server-side runtime calls:
+ * - Browser: relative `/api/v1/...` (routed publicly by Vercel Services rewrites)
+ * - Server runtime (Server Components / Route Handlers / Server Actions):
+ *   uses the Vercel Services binding `API_SERVICE_URL` privately, falling back
+ *   to `API_LOCAL_URL` / `http://localhost:4000` for local `npm run dev`.
+ */
+export function resolveApiUrl(path: string): string {
+  const normalizedPath = `${API_PREFIX.replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
+
+  if (typeof window !== "undefined") {
+    return normalizedPath;
+  }
+
+  const serviceOrigin =
+    process.env.API_SERVICE_URL ||
+    process.env.API_LOCAL_URL ||
+    "http://localhost:4000";
+
+  return new URL(normalizedPath, serviceOrigin).toString();
+}
 
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(resolveApiUrl(path), {
     ...options,
     credentials: "include",
     headers: {
