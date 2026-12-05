@@ -469,6 +469,32 @@ export interface AdminPostCounts {
   total: number;
 }
 
+export type ConversationType = "group" | "dm" | "admin";
+
+export interface ChatConversationSummary {
+  id: string;
+  slug: string;
+  title: string;
+  conversationType: ConversationType;
+  avatarInitials: string;
+  avatarColor: string;
+  avatarUrl: string | null;
+  studyGroupSlug: string | null;
+  lastMessagePreview: string;
+  lastMessageAt: string;
+  unreadCount: number;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  conversationId: string;
+  senderName: string;
+  isMe: boolean;
+  body: string;
+  attachmentLabel: string | null;
+  createdAt: string;
+}
+
 export const homeApi = {
   getFeed() {
     return apiRequest<{ success: true; data: HomeFeedData }>("/home", {
@@ -666,6 +692,43 @@ export const newsApi = {
       message: string;
       post: NewsPostDetail;
     }>("/news", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+};
+
+export const chatsApi = {
+  list(q?: string) {
+    const queryStr = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    return apiRequest<{
+      success: true;
+      conversations: ChatConversationSummary[];
+    }>(`/chats${queryStr}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  getThread(slug: string) {
+    return apiRequest<{
+      success: true;
+      conversation: ChatConversationSummary;
+      messages: ChatMessageItem[];
+    }>(`/chats/${encodeURIComponent(slug)}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  sendMessage(
+    slug: string,
+    data: { body: string; attachmentLabel?: string | null }
+  ) {
+    return apiRequest<{
+      success: true;
+      message: ChatMessageItem;
+    }>(`/chats/${encodeURIComponent(slug)}/messages`, {
       method: "POST",
       body: JSON.stringify(data),
     });

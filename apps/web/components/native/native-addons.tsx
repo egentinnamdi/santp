@@ -10,6 +10,7 @@ const CORE_ROUTES = [
   "/home",
   "/learn",
   "/news",
+  "/chats",
   "/notifications",
   "/search",
   "/learn/groups/new",

@@ -1,3 +1,4 @@
+export * from "./chat.model.js";
 export * from "./email-verification.model.js";
 export * from "./health.model.js";
 export * from "./home.model.js";

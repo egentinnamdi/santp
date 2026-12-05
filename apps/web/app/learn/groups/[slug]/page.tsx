@@ -16,7 +16,7 @@ import {
   PageTopBar,
   triggerHaptic,
 } from "@/components/navigation/page-top-bar";
-import { PhaseGate } from "@/components/providers/phase-provider";
+import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   ApiError,
   authApi,
@@ -35,6 +35,8 @@ const GROUP_AVATARS = [
 export default function GroupDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
+  const { isPhaseEnabled } = usePhase();
+  const phase5Live = isPhaseEnabled(5);
   const slug = params?.slug ?? "";
 
   const [group, setGroup] = useState<StudyGroupDetail | null>(null);
@@ -85,7 +87,11 @@ export default function GroupDetailPage() {
     }
 
     if (group.isMember) {
-      showToast("Group chat opens in Phase 5 (Chats).");
+      if (phase5Live) {
+        router.push(`/chats/${group.slug}`);
+      } else {
+        showToast("Group chat opens in Phase 5 (Chats).");
+      }
       return;
     }
 

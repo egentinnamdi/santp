@@ -8,7 +8,7 @@ export interface PhaseDefinition {
   routes: string[];
 }
 
-export const MAX_IMPLEMENTED_PHASE = 4;
+export const MAX_IMPLEMENTED_PHASE = 5;
 
 export const PHASE_CATALOG: PhaseDefinition[] = [
   {
@@ -67,6 +67,14 @@ export const PHASE_CATALOG: PhaseDefinition[] = [
       "/news/new",
       "/news/submitted",
     ],
+  },
+  {
+    phase: 5,
+    title: "Chats",
+    summary:
+      "Conversation list with Active Now strip & unread badges, real-time group and direct chat threads with optimistic sending & attachments",
+    gitTag: "phase-5",
+    routes: ["/chats", "/chats/[slug]"],
   },
 ];
 

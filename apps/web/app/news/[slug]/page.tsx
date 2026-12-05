@@ -12,7 +12,7 @@ import {
   STANDARD_EASE,
 } from "@/components/motion/primitives";
 import { triggerHaptic } from "@/components/navigation/page-top-bar";
-import { PhaseGate } from "@/components/providers/phase-provider";
+import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   ApiError,
   formatRelativeTime,
@@ -31,15 +31,17 @@ const CATEGORY_LABEL: Record<NewsCategory, string> = {
 };
 
 const SHARE_PEOPLE = [
-  { name: "Ada", avatar: "/assets/learn/tutor-ada.png" },
-  { name: "Kelechi", avatar: "/assets/learn/avatar-3.png" },
-  { name: "Mmesoma", avatar: "/assets/learn/avatar-mmesoma.png" },
-  { name: "Ifeanyi", avatar: "/assets/learn/avatar-1.png" },
+  { name: "Ada", slug: "tutor-ada", avatar: "/assets/learn/tutor-ada.png" },
+  { name: "Kelechi", slug: "kelechi", avatar: "/assets/learn/avatar-3.png" },
+  { name: "Mmesoma", slug: "mmesoma", avatar: "/assets/learn/avatar-mmesoma.png" },
+  { name: "Ifeanyi", slug: "ifeanyi", avatar: "/assets/learn/avatar-1.png" },
 ];
 
 export default function NewsDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
+  const { isPhaseEnabled } = usePhase();
+  const phase5Live = isPhaseEnabled(5);
   const slug = params?.slug ?? "";
 
   const [post, setPost] = useState<NewsPostDetail | null>(null);
@@ -435,9 +437,20 @@ export default function NewsDetailPage() {
                       onClick={() => {
                         triggerHaptic(6);
                         setShareOpen(false);
-                        showToast(
-                          `Direct sharing to ${person.name} opens in Phase 5 (Chats).`
-                        );
+                        if (phase5Live) {
+                          const shareUrl =
+                            typeof window !== "undefined"
+                              ? window.location.href
+                              : "";
+                          const prefill = `Check out "${post.title}" ${shareUrl}`.trim();
+                          router.push(
+                            `/chats/${person.slug}?prefill=${encodeURIComponent(prefill)}`
+                          );
+                        } else {
+                          showToast(
+                            `Direct sharing to ${person.name} opens in Phase 5 (Chats).`
+                          );
+                        }
                       }}
                       className="native-press flex cursor-pointer flex-col items-center"
                     >

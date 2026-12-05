@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requirePhase } from "../middlewares/phase.middleware.js";
 import { adminRouter } from "./admin.routes.js";
 import { authRouter } from "./auth.routes.js";
+import { chatRouter } from "./chat.routes.js";
 import { healthRouter } from "./health.routes.js";
 import { homeRouter } from "./home.routes.js";
 import { learnRouter } from "./learn.routes.js";
@@ -28,3 +29,6 @@ apiRouter.use("/learn", learnRouter);
 
 // Phase 4 routes (guarded inside newsRouter)
 apiRouter.use("/news", newsRouter);
+
+// Phase 5 routes (guarded inside chatRouter)
+apiRouter.use("/chats", chatRouter);
