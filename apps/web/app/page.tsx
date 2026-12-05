@@ -3,14 +3,26 @@
 import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import {
   FadeUp,
   ScalePop,
   SPRING_SNAPPY,
 } from "@/components/motion/primitives";
+import { useRedirectIfAuthenticated } from "@/hooks/use-auth-redirect";
+import { hasSeenOnboarding } from "@/lib/api";
+
+const subscribeNoop = () => () => {};
 
 export default function SplashPage() {
+  const { checking } = useRedirectIfAuthenticated();
+  const seenOnboarding = useSyncExternalStore(
+    subscribeNoop,
+    hasSeenOnboarding,
+    () => false
+  );
+
   return (
     <MobileShell surface="navy" className="justify-between px-6 pb-10 pt-16">
       <div className="flex flex-1 flex-col items-center justify-center pt-6">
@@ -48,23 +60,29 @@ export default function SplashPage() {
         </FadeUp>
       </div>
 
-      <FadeUp delay={0.28} className="mt-10 space-y-5">
-        <motion.div whileTap={{ scale: 0.98 }} transition={SPRING_SNAPPY}>
-          <Link
-            href="/onboarding"
-            className="flex h-[54px] w-full items-center justify-center rounded-[16px] bg-[#ff7a00] text-[15px] font-bold text-[#111111]"
-          >
-            Get started
-          </Link>
-        </motion.div>
+      {checking ? (
+        <div className="mt-10 flex h-[96px] items-center justify-center">
+          <div className="size-6 animate-spin rounded-full border-2 border-white/25 border-t-[#ff7a00]" />
+        </div>
+      ) : (
+        <FadeUp delay={0.06} className="mt-10 space-y-5">
+          <motion.div whileTap={{ scale: 0.98 }} transition={SPRING_SNAPPY}>
+            <Link
+              href={seenOnboarding ? "/choose-role" : "/onboarding"}
+              className="flex h-[54px] w-full items-center justify-center rounded-[16px] bg-[#ff7a00] text-[15px] font-bold text-[#111111]"
+            >
+              Get started
+            </Link>
+          </motion.div>
 
-        <Link
-          href="/login"
-          className="block w-full py-1 text-center text-[14px] font-semibold text-white transition-opacity hover:opacity-85"
-        >
-          I already have an account
-        </Link>
-      </FadeUp>
+          <Link
+            href="/login"
+            className="block w-full py-1 text-center text-[14px] font-semibold text-white transition-opacity hover:opacity-85"
+          >
+            I already have an account
+          </Link>
+        </FadeUp>
+      )}
     </MobileShell>
   );
 }

@@ -12,9 +12,11 @@ import {
   SPRING_SNAPPY,
   STANDARD_EASE,
 } from "@/components/motion/primitives";
+import { useRedirectIfAuthenticated } from "@/hooks/use-auth-redirect";
 import {
   ApiError,
   authApi,
+  markOnboardingSeen,
   MEMBER_TYPE_META,
   setGuestMode,
   UNN_DEPARTMENTS,
@@ -22,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 
 function SignUpForm() {
+  useRedirectIfAuthenticated();
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawType = searchParams.get("type");
@@ -51,6 +54,7 @@ function SignUpForm() {
         department: department || undefined,
         registrationNumber: registrationNumber || undefined,
       });
+      markOnboardingSeen();
       setGuestMode(false);
       router.push("/pending");
     } catch (err) {

@@ -161,19 +161,34 @@ export const authApi = {
 };
 
 const GUEST_STORAGE_KEY = "santp_guest_mode";
+const ONBOARDING_SEEN_KEY = "santp_onboarding_seen";
 
 export function setGuestMode(active: boolean) {
   if (typeof window === "undefined") return;
   if (active) {
-    window.sessionStorage.setItem(GUEST_STORAGE_KEY, "1");
+    window.localStorage.setItem(GUEST_STORAGE_KEY, "1");
   } else {
-    window.sessionStorage.removeItem(GUEST_STORAGE_KEY);
+    window.localStorage.removeItem(GUEST_STORAGE_KEY);
   }
 }
 
 export function isGuestMode(): boolean {
   if (typeof window === "undefined") return false;
-  return window.sessionStorage.getItem(GUEST_STORAGE_KEY) === "1";
+  return window.localStorage.getItem(GUEST_STORAGE_KEY) === "1";
+}
+
+export function markOnboardingSeen() {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(ONBOARDING_SEEN_KEY, "1");
+}
+
+export function hasSeenOnboarding(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(ONBOARDING_SEEN_KEY) === "1";
+}
+
+export function getAuthenticatedHomeRoute(user: AuthUser): "/home" | "/pending" {
+  return user.approvalStatus === "approved" ? "/home" : "/pending";
 }
 
 export const MEMBER_TYPE_META: Record<

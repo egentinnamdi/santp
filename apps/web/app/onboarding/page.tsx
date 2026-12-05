@@ -11,6 +11,8 @@ import {
   SPRING_SNAPPY,
   STANDARD_EASE,
 } from "@/components/motion/primitives";
+import { useRedirectIfAuthenticated } from "@/hooks/use-auth-redirect";
+import { markOnboardingSeen } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface SlideData {
@@ -282,6 +284,7 @@ function TrustArtwork() {
 }
 
 export default function OnboardingPage() {
+  useRedirectIfAuthenticated();
   const router = useRouter();
   const [[activeIndex, direction], setSlideState] = useState<[number, number]>([
     0, 1,
@@ -298,6 +301,7 @@ export default function OnboardingPage() {
     if (activeIndex < SLIDES.length - 1) {
       goToSlide(activeIndex + 1);
     } else {
+      markOnboardingSeen();
       router.push("/choose-role");
     }
   };
@@ -329,6 +333,7 @@ export default function OnboardingPage() {
         <div className="flex justify-end">
           <Link
             href="/choose-role"
+            onClick={() => markOnboardingSeen()}
             className="inline-flex h-9 items-center px-1 text-[14px] font-bold text-[#5b6472] transition-colors hover:text-[#071a52]"
           >
             Skip

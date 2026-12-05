@@ -84,6 +84,15 @@ export default function PendingApprovalPage() {
     }
   };
 
+  const handleSignOut = async () => {
+    try {
+      await authApi.logout();
+    } finally {
+      setGuestMode(false);
+      router.replace("/login");
+    }
+  };
+
   const handleExploreAsGuest = () => {
     setGuestMode(true);
     router.push("/home");
@@ -92,7 +101,7 @@ export default function PendingApprovalPage() {
   return (
     <MobileShell surface="white" className="justify-between px-6 pb-8 pt-6">
       <div>
-        <BackButton href="/login" />
+        <BackButton onClick={() => void handleSignOut()} ariaLabel="Sign out" />
 
         <FadeUp>
           <h1 className="mt-6 text-[31px] font-extrabold leading-[1.16] tracking-[-0.775px] text-[#071a52]">

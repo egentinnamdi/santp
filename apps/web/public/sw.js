@@ -1,4 +1,4 @@
-const CACHE_NAME = "santp-pwa-v1";
+const CACHE_NAME = "santp-pwa-v2";
 const OFFLINE_URL = "/offline";
 
 const PRECACHE_ASSETS = [
