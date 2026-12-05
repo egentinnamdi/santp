@@ -453,7 +453,9 @@ export interface NewsCommentItem {
   id: string;
   postId: string;
   parentId: string | null;
+  authorUserId: string;
   authorName: string;
+  authorDepartment: string | null;
   authorAvatarUrl: string | null;
   isAdminReply: boolean;
   body: string;
@@ -471,6 +473,17 @@ export interface AdminPostCounts {
 
 export type ConversationType = "group" | "dm" | "admin";
 
+export interface ChatPersonItem {
+  id: string;
+  fullName: string;
+  initials: string;
+  department: string | null;
+  memberType: MemberType;
+  role: "member" | "admin";
+  lastSeenAt: string;
+  isOnline: boolean;
+}
+
 export interface ChatConversationSummary {
   id: string;
   slug: string;
@@ -480,6 +493,7 @@ export interface ChatConversationSummary {
   avatarColor: string;
   avatarUrl: string | null;
   studyGroupSlug: string | null;
+  peerUser: ChatPersonItem | null;
   lastMessagePreview: string;
   lastMessageAt: string;
   unreadCount: number;
@@ -488,7 +502,9 @@ export interface ChatConversationSummary {
 export interface ChatMessageItem {
   id: string;
   conversationId: string;
+  senderUserId: string;
   senderName: string;
+  senderInitials: string;
   isMe: boolean;
   body: string;
   attachmentLabel: string | null;
@@ -703,10 +719,33 @@ export const chatsApi = {
     const queryStr = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
     return apiRequest<{
       success: true;
+      authenticated: boolean;
       conversations: ChatConversationSummary[];
+      people: ChatPersonItem[];
     }>(`/chats${queryStr}`, {
       method: "GET",
       cache: "no-store",
+    });
+  },
+
+  listPeople(q?: string) {
+    const queryStr = q?.trim() ? `?q=${encodeURIComponent(q.trim())}` : "";
+    return apiRequest<{
+      success: true;
+      people: ChatPersonItem[];
+    }>(`/chats/people${queryStr}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  openDirectChat(targetUserId: string) {
+    return apiRequest<{
+      success: true;
+      conversation: ChatConversationSummary;
+    }>("/chats/dm", {
+      method: "POST",
+      body: JSON.stringify({ targetUserId }),
     });
   },
 
@@ -732,6 +771,15 @@ export const chatsApi = {
       method: "POST",
       body: JSON.stringify(data),
     });
+  },
+
+  getThreadStreamUrl(slug: string, afterIso?: string): string {
+    const qs = afterIso ? `?after=${encodeURIComponent(afterIso)}` : "";
+    return resolveApiUrl(`/chats/${encodeURIComponent(slug)}/stream${qs}`);
+  },
+
+  getInboxStreamUrl(): string {
+    return resolveApiUrl("/chats/inbox-stream");
   },
 };
 

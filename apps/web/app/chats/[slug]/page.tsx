@@ -5,11 +5,18 @@ import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import { SPRING_SNAPPY, STANDARD_EASE } from "@/components/motion/primitives";
 import { triggerHaptic } from "@/components/navigation/page-top-bar";
-import { PhaseGate } from "@/components/providers/phase-provider";
+import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   ApiError,
   type ChatConversationSummary,
@@ -46,20 +53,50 @@ function getDayLabel(iso: string): string {
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
+function mergeUniqueMessages(
+  existing: ChatMessageItem[],
+  incoming: ChatMessageItem[]
+): ChatMessageItem[] {
+  const byId = new Map<string, ChatMessageItem>();
+  for (const m of existing) byId.set(m.id, m);
+  for (const m of incoming) {
+    // Drop optimistic duplicate if server persisted message matches
+    for (const [key, val] of byId.entries()) {
+      if (
+        key.startsWith("temp-") &&
+        val.isMe &&
+        m.isMe &&
+        val.body === m.body
+      ) {
+        byId.delete(key);
+      }
+    }
+    byId.set(m.id, m);
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+}
+
 function ChatThreadContent() {
   const params = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { isPhaseEnabled } = usePhase();
+  const phase6Live = isPhaseEnabled(6);
+
   const slug = params?.slug ?? "";
   const prefillText = searchParams.get("prefill") ?? "";
 
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const latestCursorRef = useRef<string>(new Date(0).toISOString());
 
   const [conversation, setConversation] =
     useState<ChatConversationSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [connectedLive, setConnectedLive] = useState(false);
   const [draft, setDraft] = useState(prefillText);
   const [pendingAttachment, setPendingAttachment] = useState<string | null>(
     null
@@ -83,26 +120,7 @@ function ChatThreadContent() {
     });
   }, []);
 
-  const fetchThread = useCallback(
-    async (silent = false) => {
-      if (!slug) return;
-      try {
-        const res = await chatsApi.getThread(slug);
-        setConversation(res.conversation);
-        setMessages(res.messages);
-        setCached(`chat:thread:${slug}`, res);
-        setCached(`chat:meta:${slug}`, res.conversation);
-        invalidateCache("chats:list");
-      } catch {
-        if (!silent) showToast("Could not load this conversation.");
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [slug, showToast]
-  );
-
-  // Instant cache render + live fetch + silent 5s polling while open
+  // Load initial thread (0ms from cache + live sync)
   useEffect(() => {
     if (!slug) return;
     let active = true;
@@ -117,31 +135,129 @@ function ChatThreadContent() {
       if (active && cachedThread) {
         setConversation(cachedThread.conversation);
         setMessages(cachedThread.messages);
+        if (cachedThread.messages.length > 0) {
+          latestCursorRef.current =
+            cachedThread.messages[cachedThread.messages.length - 1].createdAt;
+        }
         setLoading(false);
         scrollToBottom(false);
       } else if (active && cachedMeta) {
         setConversation(cachedMeta);
       }
 
-      if (active) {
-        await fetchThread(Boolean(cachedThread));
+      try {
+        const res = await chatsApi.getThread(slug);
+        if (!active) return;
+        setConversation(res.conversation);
+        setMessages(res.messages);
+        latestCursorRef.current =
+          res.messages.length > 0
+            ? res.messages[res.messages.length - 1].createdAt
+            : new Date().toISOString();
+        setCached(`chat:thread:${slug}`, res);
+        setCached(`chat:meta:${slug}`, res.conversation);
+        invalidateCache("chats:inbox");
         scrollToBottom(false);
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          showToast("Please sign in to open chats.");
+          router.replace("/login");
+        } else {
+          showToast("Could not load this conversation.");
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     })();
 
-    const poll = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void fetchThread(true);
-      }
-    }, 5000);
-
     return () => {
       active = false;
-      window.clearInterval(poll);
     };
-  }, [slug, fetchThread, scrollToBottom]);
+  }, [slug, router, scrollToBottom, showToast]);
 
-  // Group messages by day pill
+  // Real-Time Server-Sent Events Stream (sub-second live delivery)
+  useEffect(() => {
+    if (!slug || loading || !phase6Live) return;
+
+    let es: EventSource | null = null;
+    let reconnectTimer: number | null = null;
+    let disposed = false;
+
+    const connect = () => {
+      if (disposed) return;
+      const url = chatsApi.getThreadStreamUrl(slug, latestCursorRef.current);
+      es = new EventSource(url, { withCredentials: true });
+
+      es.onopen = () => {
+        if (!disposed) setConnectedLive(true);
+      };
+
+      es.addEventListener("messages", (event) => {
+        try {
+          const payload = JSON.parse((event as MessageEvent).data) as {
+            messages: ChatMessageItem[];
+            cursor: string;
+          };
+          if (payload.cursor) {
+            latestCursorRef.current = payload.cursor;
+          }
+          if (payload.messages.length > 0) {
+            setMessages((prev) => {
+              const merged = mergeUniqueMessages(prev, payload.messages);
+              if (conversation) {
+                setCached(`chat:thread:${slug}`, {
+                  conversation,
+                  messages: merged,
+                });
+              }
+              return merged;
+            });
+            if (payload.messages.some((m) => !m.isMe)) {
+              triggerHaptic(8);
+            }
+            scrollToBottom(true);
+          }
+        } catch {
+          // Ignore malformed event
+        }
+      });
+
+      es.addEventListener("reconnect", (event) => {
+        try {
+          const payload = JSON.parse((event as MessageEvent).data) as {
+            cursor?: string;
+          };
+          if (payload.cursor) latestCursorRef.current = payload.cursor;
+        } catch {
+          // Ignore
+        }
+        es?.close();
+        if (!disposed) {
+          reconnectTimer = window.setTimeout(connect, 250);
+        }
+      });
+
+      es.onerror = () => {
+        setConnectedLive(false);
+        es?.close();
+        if (!disposed) {
+          reconnectTimer = window.setTimeout(connect, 2000);
+        }
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      setConnectedLive(false);
+      es?.close();
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+    };
+  }, [slug, loading, phase6Live, conversation, scrollToBottom]);
+
+  // Group messages by day
   const groupedMessages = useMemo(() => {
     const groups: Array<{ day: string; items: ChatMessageItem[] }> = [];
     for (const msg of messages) {
@@ -156,9 +272,23 @@ function ChatThreadContent() {
     return groups;
   }, [messages]);
 
+  const handleOpenSenderDm = async (senderUserId: string, senderName: string) => {
+    if (!phase6Live) return;
+    triggerHaptic(6);
+    try {
+      const res = await chatsApi.openDirectChat(senderUserId);
+      setCached(`chat:meta:${res.conversation.slug}`, res.conversation);
+      router.push(`/chats/${res.conversation.slug}`);
+    } catch {
+      showToast(`Could not open direct chat with ${senderName}.`);
+    }
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    const text = draft.trim() || (pendingAttachment ? `Shared ${pendingAttachment}` : "");
+    const text =
+      draft.trim() ||
+      (pendingAttachment ? `Shared ${pendingAttachment}` : "");
     if (!text || sending || !slug) return;
 
     triggerHaptic(8);
@@ -166,7 +296,9 @@ function ChatThreadContent() {
     const optimisticMsg: ChatMessageItem = {
       id: optimisticId,
       conversationId: conversation?.id ?? "",
+      senderUserId: "me",
       senderName: "You",
+      senderInitials: "ME",
       isMe: true,
       body: text,
       attachmentLabel: pendingAttachment,
@@ -185,10 +317,14 @@ function ChatThreadContent() {
         body: text,
         attachmentLabel: attachmentToSend,
       });
+      latestCursorRef.current = res.message.createdAt;
       setMessages((prev) =>
-        prev.map((m) => (m.id === optimisticId ? res.message : m))
+        mergeUniqueMessages(
+          prev.filter((m) => m.id !== optimisticId),
+          [res.message]
+        )
       );
-      invalidateCache("chats:list");
+      invalidateCache("chats:inbox");
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
       setDraft(text);
@@ -207,6 +343,16 @@ function ChatThreadContent() {
     }
   };
 
+  const headerSubtitle = conversation?.peerUser
+    ? conversation.peerUser.isOnline
+      ? "Online now"
+      : conversation.peerUser.department || "Direct message"
+    : conversation?.conversationType === "group"
+      ? connectedLive
+        ? "Live group chat"
+        : "Group chat"
+      : "";
+
   return (
     <PhaseGate minPhase={5} title="Chats Paused">
       <MobileShell
@@ -218,7 +364,7 @@ function ChatThreadContent() {
         swipeBackHref="/chats"
         className="relative"
       >
-        {/* Fixed Top Chat Header (exact Figma 18 Chat thread) */}
+        {/* Fixed Top Chat Header */}
         <header className="native-chrome pwa-safe-top z-30 flex shrink-0 items-center justify-between gap-2 border-b border-[#e6e9f0] bg-white/95 px-6 pb-3 backdrop-blur-md">
           <button
             type="button"
@@ -239,9 +385,19 @@ function ChatThreadContent() {
             />
           </button>
 
-          <h1 className="min-w-0 flex-1 truncate px-1 text-center text-[17px] font-bold text-[#111111]">
-            {conversation?.title ?? "Chat"}
-          </h1>
+          <div className="min-w-0 flex-1 px-1 text-center">
+            <h1 className="truncate text-[16px] font-bold leading-tight text-[#111111]">
+              {conversation?.title ?? "Chat"}
+            </h1>
+            {headerSubtitle && (
+              <p className="mt-0.5 flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#5b6472]">
+                {(conversation?.peerUser?.isOnline || connectedLive) && (
+                  <span className="size-1.5 rounded-full bg-[#22a052]" />
+                )}
+                <span className="truncate">{headerSubtitle}</span>
+              </p>
+            )}
+          </div>
 
           <div className="flex shrink-0 items-center gap-2">
             <Link
@@ -289,15 +445,22 @@ function ChatThreadContent() {
             <div className="space-y-4">
               <div className="h-11 w-44 animate-pulse rounded-[20px] bg-[#f4f6fb]" />
               <div className="ml-auto h-11 w-48 animate-pulse rounded-[20px] bg-[#eaf0fd]" />
-              <div className="h-11 w-56 animate-pulse rounded-[20px] bg-[#f4f6fb]" />
             </div>
           ) : groupedMessages.length === 0 ? (
-            <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-              <p className="text-[15px] font-bold text-[#071a52]">
-                Start the conversation
+            <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
+              <div
+                className="flex size-16 items-center justify-center rounded-full text-[18px] font-extrabold text-white"
+                style={{
+                  backgroundColor: conversation?.avatarColor ?? "#0a47c2",
+                }}
+              >
+                {conversation?.avatarInitials ?? "CH"}
+              </div>
+              <p className="mt-4 text-[16px] font-extrabold text-[#071a52]">
+                {conversation?.title ?? "New conversation"}
               </p>
-              <p className="mt-1 text-[12px] text-[#5b6472]">
-                Say hello to {conversation?.title ?? "the group"} below.
+              <p className="mt-1 max-w-[240px] text-[12px] text-[#5b6472]">
+                Send your first message below — replies stream in real time.
               </p>
             </div>
           ) : (
@@ -316,16 +479,25 @@ function ChatThreadContent() {
                         key={msg.id}
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.18, ease: STANDARD_EASE }}
+                        transition={{ duration: 0.16, ease: STANDARD_EASE }}
                         className={cn(
                           "flex flex-col",
                           msg.isMe ? "items-end" : "items-start"
                         )}
                       >
                         {showSender && (
-                          <span className="mb-1 pl-3.5 text-[11px] font-bold text-[#0a47c2]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleOpenSenderDm(
+                                msg.senderUserId,
+                                msg.senderName
+                              )
+                            }
+                            className="mb-1 cursor-pointer pl-3.5 text-[11px] font-bold text-[#0a47c2] hover:underline"
+                          >
                             {msg.senderName}
-                          </span>
+                          </button>
                         )}
 
                         <div
@@ -365,7 +537,7 @@ function ChatThreadContent() {
           <div ref={scrollEndRef} />
         </div>
 
-        {/* Fixed Bottom Message Composer (exact Figma 18 Chat thread) */}
+        {/* Fixed Bottom Message Composer */}
         <form
           onSubmit={(e) => void handleSend(e)}
           className="native-chrome pwa-safe-bottom z-30 shrink-0 border-t border-[#f0f2f7] bg-white/95 px-6 pt-3 backdrop-blur-md"

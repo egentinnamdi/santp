@@ -8,7 +8,7 @@ export interface PhaseDefinition {
   routes: string[];
 }
 
-export const MAX_IMPLEMENTED_PHASE = 5;
+export const MAX_IMPLEMENTED_PHASE = 6;
 
 export const PHASE_CATALOG: PhaseDefinition[] = [
   {
@@ -75,6 +75,14 @@ export const PHASE_CATALOG: PhaseDefinition[] = [
       "Conversation list with Active Now strip & unread badges, real-time group and direct chat threads with optimistic sending & attachments",
     gitTag: "phase-5",
     routes: ["/chats", "/chats/[slug]"],
+  },
+  {
+    phase: 6,
+    title: "Real-Time User Chats",
+    summary:
+      "Real user-to-user DMs backed strictly by registered accounts, live SSE real-time messaging & inbox updates, people directory search, and click-to-chat from News comments",
+    gitTag: "phase-6",
+    routes: ["/chats", "/chats/[slug]", "/news/[slug]/comments", "/search"],
   },
 ];
 

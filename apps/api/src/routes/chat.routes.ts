@@ -5,6 +5,12 @@ import { optionalAuth, requireAuth } from "../middlewares/auth.middleware.js";
 import { requirePhase } from "../middlewares/phase.middleware.js";
 import { validateRequest } from "../middlewares/validate.middleware.js";
 
+const openDmSchema = z.object({
+  body: z.object({
+    targetUserId: z.string().uuid("Invalid user ID"),
+  }),
+});
+
 const sendMessageSchema = z.object({
   body: z.object({
     body: z
@@ -21,7 +27,33 @@ export const chatRouter = Router();
 chatRouter.use(requirePhase(5));
 
 chatRouter.get("/", optionalAuth, ChatController.listConversations);
-chatRouter.get("/:slug", optionalAuth, ChatController.getThread);
+chatRouter.get(
+  "/people",
+  requirePhase(6),
+  requireAuth,
+  ChatController.listPeople
+);
+chatRouter.post(
+  "/dm",
+  requirePhase(6),
+  requireAuth,
+  validateRequest(openDmSchema),
+  ChatController.openDirectChat
+);
+chatRouter.get(
+  "/inbox-stream",
+  requirePhase(6),
+  requireAuth,
+  ChatController.streamInbox
+);
+
+chatRouter.get("/:slug", requireAuth, ChatController.getThread);
+chatRouter.get(
+  "/:slug/stream",
+  requirePhase(6),
+  requireAuth,
+  ChatController.streamThread
+);
 chatRouter.post(
   "/:slug/messages",
   requireAuth,

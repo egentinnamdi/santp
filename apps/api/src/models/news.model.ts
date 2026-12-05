@@ -29,7 +29,9 @@ export interface NewsCommentItem {
   id: string;
   postId: string;
   parentId: string | null;
+  authorUserId: string;
   authorName: string;
+  authorDepartment: string | null;
   authorAvatarUrl: string | null;
   isAdminReply: boolean;
   body: string;
@@ -214,7 +216,9 @@ export const NewsModel = {
       id: string;
       post_id: string;
       parent_id: string | null;
-      author_name: string;
+      user_id: string;
+      full_name: string;
+      department: string | null;
       author_avatar_url: string | null;
       is_admin_reply: boolean;
       body: string;
@@ -224,8 +228,8 @@ export const NewsModel = {
       created_at: Date;
     }>(
       `SELECT
-        c.id, c.post_id, c.parent_id, c.author_name, c.author_avatar_url,
-        c.is_admin_reply, c.body, c.seed_likes_count, c.created_at,
+        c.id, c.post_id, c.parent_id, c.user_id, u.full_name, u.department,
+        c.author_avatar_url, c.is_admin_reply, c.body, c.seed_likes_count, c.created_at,
         (SELECT COUNT(*) FROM news_comment_likes cl WHERE cl.comment_id = c.id) AS real_likes_count,
         CASE
           WHEN $2::uuid IS NULL THEN FALSE
@@ -235,6 +239,7 @@ export const NewsModel = {
           )
         END AS is_liked
        FROM news_post_comments c
+       INNER JOIN users u ON u.id = c.user_id
        WHERE c.post_id = $1
        ORDER BY c.created_at ASC`,
       [post.id, userId ?? null]
@@ -247,7 +252,9 @@ export const NewsModel = {
         id: r.id,
         postId: r.post_id,
         parentId: r.parent_id,
-        authorName: r.author_name,
+        authorUserId: r.user_id,
+        authorName: r.full_name,
+        authorDepartment: r.department,
         authorAvatarUrl: r.author_avatar_url,
         isAdminReply: r.is_admin_reply,
         body: r.body,
@@ -293,18 +300,24 @@ export const NewsModel = {
         post.id,
         input.parentId || null,
         input.userId,
-        input.isAdmin ? "SANTP Admin" : input.authorName,
+        input.authorName,
         input.isAdmin,
         input.body.trim(),
       ]
     );
 
     const r = inserted.rows[0];
+    const userRes = await query<{ department: string | null }>(
+      `SELECT department FROM users WHERE id = $1 LIMIT 1`,
+      [input.userId]
+    );
     return {
       id: r.id,
       postId: r.post_id,
       parentId: r.parent_id,
+      authorUserId: input.userId,
       authorName: r.author_name,
+      authorDepartment: userRes.rows[0]?.department ?? null,
       authorAvatarUrl: r.author_avatar_url,
       isAdminReply: r.is_admin_reply,
       body: r.body,
