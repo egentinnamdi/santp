@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { STANDARD_EASE } from "@/components/motion/primitives";
 import { chatsApi } from "@/lib/api";
+import { ensurePushSubscribed } from "@/lib/push";
 
 const CORE_ROUTES = [
   "/home",
@@ -127,6 +128,7 @@ export function NativeAddons() {
     };
 
     pingOnline();
+    void ensurePushSubscribed(false);
     const interval = window.setInterval(pingOnline, 20_000);
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("pagehide", handleLeave);

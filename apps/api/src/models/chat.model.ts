@@ -3,6 +3,12 @@ import { query } from "../config/db.js";
 
 export type ConversationType = "group" | "dm" | "admin";
 export type DmStatus = "pending" | "accepted" | "rejected";
+export type MessageTickStatus = "sent" | "delivered" | "seen";
+
+export interface TypingUserItem {
+  id: string;
+  fullName: string;
+}
 
 export interface ChatPersonItem {
   id: string;
@@ -43,7 +49,54 @@ export interface ChatMessageItem {
   isMe: boolean;
   body: string;
   attachmentLabel: string | null;
+  status: MessageTickStatus;
+  deliveredAt: string | null;
+  seenAt: string | null;
+  editedAt: string | null;
+  deletedAt: string | null;
+  updatedAt: string;
   createdAt: string;
+}
+
+interface MessageRow {
+  id: string;
+  conversation_id: string;
+  sender_user_id: string;
+  full_name: string;
+  body: string;
+  attachment_label: string | null;
+  delivered_at: Date | null;
+  seen_at: Date | null;
+  edited_at: Date | null;
+  deleted_at: Date | null;
+  updated_at: Date;
+  created_at: Date;
+}
+
+function mapMessageRow(m: MessageRow, currentUserId: string): ChatMessageItem {
+  const status: MessageTickStatus = m.seen_at
+    ? "seen"
+    : m.delivered_at
+      ? "delivered"
+      : "sent";
+
+  return {
+    id: m.id,
+    conversationId: m.conversation_id,
+    senderUserId: m.sender_user_id,
+    senderName: m.full_name,
+    senderInitials: initialsFromName(m.full_name),
+    isMe: m.sender_user_id === currentUserId,
+    body: m.deleted_at ? "" : m.body,
+    attachmentLabel: m.deleted_at ? null : m.attachment_label,
+    status,
+    deliveredAt: m.delivered_at ? m.delivered_at.toISOString() : null,
+    seenAt: m.seen_at ? m.seen_at.toISOString() : null,
+    editedAt: m.edited_at ? m.edited_at.toISOString() : null,
+    deletedAt: m.deleted_at ? m.deleted_at.toISOString() : null,
+    updatedAt: m.updated_at.toISOString(),
+    createdAt: m.created_at.toISOString(),
+  };
 }
 
 const ONLINE_WINDOW_MS = 45_000;
@@ -154,14 +207,33 @@ function mapConvRow(
 }
 
 export const ChatModel = {
+  async markDeliveredForUser(userId: string): Promise<void> {
+    await query(
+      `UPDATE chat_messages m
+       SET delivered_at = NOW(), updated_at = NOW()
+       FROM chat_participants cp
+       WHERE cp.conversation_id = m.conversation_id
+         AND cp.user_id = $1::uuid
+         AND m.sender_user_id <> $1::uuid
+         AND m.delivered_at IS NULL`,
+      [userId]
+    );
+  },
+
   async setPresence(userId: string, online: boolean): Promise<void> {
     if (online) {
-      await query(
-        `UPDATE users SET is_online = TRUE, last_seen_at = NOW() WHERE id = $1`,
-        [userId]
-      );
+      await Promise.all([
+        query(
+          `UPDATE users SET is_online = TRUE, last_seen_at = NOW() WHERE id = $1`,
+          [userId]
+        ),
+        this.markDeliveredForUser(userId),
+      ]);
     } else {
-      await query(`UPDATE users SET is_online = FALSE WHERE id = $1`, [userId]);
+      await Promise.all([
+        query(`UPDATE users SET is_online = FALSE WHERE id = $1`, [userId]),
+        query(`DELETE FROM chat_typing_states WHERE user_id = $1::uuid`, [userId]),
+      ]);
     }
   },
 
@@ -560,13 +632,68 @@ export const ChatModel = {
   },
 
   async markRead(conversationId: string, userId: string): Promise<void> {
-    await query(
-      `INSERT INTO chat_reads (conversation_id, user_id, last_read_at)
-       VALUES ($1, $2, NOW())
-       ON CONFLICT (conversation_id, user_id)
-       DO UPDATE SET last_read_at = NOW()`,
-      [conversationId, userId]
+    await Promise.all([
+      query(
+        `INSERT INTO chat_reads (conversation_id, user_id, last_read_at)
+         VALUES ($1, $2, NOW())
+         ON CONFLICT (conversation_id, user_id)
+         DO UPDATE SET last_read_at = NOW()`,
+        [conversationId, userId]
+      ),
+      query(
+        `UPDATE chat_messages
+         SET delivered_at = COALESCE(delivered_at, NOW()),
+             seen_at = NOW(),
+             updated_at = NOW()
+         WHERE conversation_id = $1
+           AND sender_user_id <> $2::uuid
+           AND seen_at IS NULL`,
+        [conversationId, userId]
+      ),
+    ]);
+  },
+
+  async setTyping(
+    slug: string,
+    userId: string,
+    isTyping: boolean
+  ): Promise<boolean> {
+    const conversation = await this.resolveAccessibleConversation(slug, userId);
+    if (!conversation) return false;
+
+    if (isTyping) {
+      await query(
+        `INSERT INTO chat_typing_states (conversation_id, user_id, typing_until, updated_at)
+         VALUES ($1, $2::uuid, NOW() + INTERVAL '5 seconds', NOW())
+         ON CONFLICT (conversation_id, user_id)
+         DO UPDATE SET typing_until = NOW() + INTERVAL '5 seconds', updated_at = NOW()`,
+        [conversation.id, userId]
+      );
+    } else {
+      await query(
+        `DELETE FROM chat_typing_states
+         WHERE conversation_id = $1 AND user_id = $2::uuid`,
+        [conversation.id, userId]
+      );
+    }
+    return true;
+  },
+
+  async listTypingUsers(
+    conversationId: string,
+    excludeUserId: string
+  ): Promise<TypingUserItem[]> {
+    const res = await query<{ id: string; full_name: string }>(
+      `SELECT u.id, u.full_name
+       FROM chat_typing_states t
+       INNER JOIN users u ON u.id = t.user_id
+       WHERE t.conversation_id = $1
+         AND t.user_id <> $2::uuid
+         AND t.typing_until > NOW()
+       ORDER BY t.updated_at DESC`,
+      [conversationId, excludeUserId]
     );
+    return res.rows.map((r) => ({ id: r.id, fullName: r.full_name }));
   },
 
   async getThread(
@@ -575,6 +702,8 @@ export const ChatModel = {
   ): Promise<{
     conversation: ChatConversationSummary;
     messages: ChatMessageItem[];
+    typingUsers: TypingUserItem[];
+    cursor: string;
   } | null> {
     const conversation = await this.resolveAccessibleConversation(
       slug,
@@ -584,37 +713,37 @@ export const ChatModel = {
 
     await this.markRead(conversation.id, currentUserId);
 
-    const msgRes = await query<{
-      id: string;
-      conversation_id: string;
-      sender_user_id: string;
-      full_name: string;
-      body: string;
-      attachment_label: string | null;
-      created_at: Date;
-    }>(
-      `SELECT m.id, m.conversation_id, m.sender_user_id, u.full_name, m.body, m.attachment_label, m.created_at
-       FROM chat_messages m
-       INNER JOIN users u ON u.id = m.sender_user_id
-       WHERE m.conversation_id = $1
-       ORDER BY m.created_at ASC
-       LIMIT 150`,
-      [conversation.id]
-    );
+    const [msgRes, typingUsers] = await Promise.all([
+      query<MessageRow>(
+        `SELECT m.id, m.conversation_id, m.sender_user_id, u.full_name, m.body,
+                m.attachment_label, m.delivered_at, m.seen_at, m.edited_at,
+                m.deleted_at, m.updated_at, m.created_at
+         FROM chat_messages m
+         INNER JOIN users u ON u.id = m.sender_user_id
+         WHERE m.conversation_id = $1
+         ORDER BY m.created_at ASC
+         LIMIT 150`,
+        [conversation.id]
+      ),
+      this.listTypingUsers(conversation.id, currentUserId),
+    ]);
+
+    const messages = msgRes.rows.map((m) => mapMessageRow(m, currentUserId));
+    let maxUpdatedMs = 0;
+    for (const m of messages) {
+      const ms = new Date(m.updatedAt).getTime();
+      if (ms > maxUpdatedMs) maxUpdatedMs = ms;
+    }
+    const cursor =
+      maxUpdatedMs > 0
+        ? new Date(maxUpdatedMs).toISOString()
+        : new Date().toISOString();
 
     return {
       conversation,
-      messages: msgRes.rows.map((m) => ({
-        id: m.id,
-        conversationId: m.conversation_id,
-        senderUserId: m.sender_user_id,
-        senderName: m.full_name,
-        senderInitials: initialsFromName(m.full_name),
-        isMe: m.sender_user_id === currentUserId,
-        body: m.body,
-        attachmentLabel: m.attachment_label,
-        createdAt: m.created_at.toISOString(),
-      })),
+      messages,
+      typingUsers,
+      cursor,
     };
   },
 
@@ -623,36 +752,20 @@ export const ChatModel = {
     afterIso: string,
     currentUserId: string
   ): Promise<ChatMessageItem[]> {
-    const msgRes = await query<{
-      id: string;
-      conversation_id: string;
-      sender_user_id: string;
-      full_name: string;
-      body: string;
-      attachment_label: string | null;
-      created_at: Date;
-    }>(
-      `SELECT m.id, m.conversation_id, m.sender_user_id, u.full_name, m.body, m.attachment_label, m.created_at
+    const msgRes = await query<MessageRow>(
+      `SELECT m.id, m.conversation_id, m.sender_user_id, u.full_name, m.body,
+              m.attachment_label, m.delivered_at, m.seen_at, m.edited_at,
+              m.deleted_at, m.updated_at, m.created_at
        FROM chat_messages m
        INNER JOIN users u ON u.id = m.sender_user_id
        WHERE m.conversation_id = $1
-         AND m.created_at > $2::timestamptz
+         AND (m.updated_at > $2::timestamptz OR m.created_at > $2::timestamptz)
        ORDER BY m.created_at ASC
-       LIMIT 50`,
+       LIMIT 80`,
       [conversationId, afterIso]
     );
 
-    return msgRes.rows.map((m) => ({
-      id: m.id,
-      conversationId: m.conversation_id,
-      senderUserId: m.sender_user_id,
-      senderName: m.full_name,
-      senderInitials: initialsFromName(m.full_name),
-      isMe: m.sender_user_id === currentUserId,
-      body: m.body,
-      attachmentLabel: m.attachment_label,
-      createdAt: m.created_at.toISOString(),
-    }));
+    return msgRes.rows.map((m) => mapMessageRow(m, currentUserId));
   },
 
   async sendMessage(input: {
@@ -693,25 +806,24 @@ export const ChatModel = {
       );
     }
 
-    const inserted = await query<{
-      id: string;
-      conversation_id: string;
-      sender_user_id: string;
-      body: string;
-      attachment_label: string | null;
-      created_at: Date;
-    }>(
+    const peerOnline = Boolean(conversation.peerUser?.isOnline);
+    const inserted = await query<MessageRow>(
       `INSERT INTO chat_messages (
-        conversation_id, sender_user_id, sender_name, is_seed_me, body, attachment_label
+        conversation_id, sender_user_id, sender_name, is_seed_me, body,
+        attachment_label, delivered_at, updated_at
       )
-      VALUES ($1, $2, $3, FALSE, $4, $5)
-      RETURNING id, conversation_id, sender_user_id, body, attachment_label, created_at`,
+      VALUES ($1, $2, $3, FALSE, $4, $5, CASE WHEN $6 THEN NOW() ELSE NULL END, NOW())
+      RETURNING
+        id, conversation_id, sender_user_id, sender_name AS full_name, body,
+        attachment_label, delivered_at, seen_at, edited_at, deleted_at,
+        updated_at, created_at`,
       [
         conversation.id,
         input.userId,
         input.senderName,
         input.body.trim(),
         input.attachmentLabel ?? null,
+        peerOnline,
       ]
     );
 
@@ -722,30 +834,147 @@ export const ChatModel = {
         ? `${firstName}: ${msg.body}`.slice(0, 90)
         : msg.body.slice(0, 90);
 
-    await query(
-      `UPDATE chat_conversations
-       SET last_message_preview = $2, last_message_at = $3
-       WHERE id = $1`,
-      [conversation.id, preview, msg.created_at]
-    );
-
-    await this.markRead(conversation.id, input.userId);
+    await Promise.all([
+      query(
+        `UPDATE chat_conversations
+         SET last_message_preview = $2, last_message_at = $3
+         WHERE id = $1`,
+        [conversation.id, preview, msg.created_at]
+      ),
+      query(
+        `DELETE FROM chat_typing_states
+         WHERE conversation_id = $1 AND user_id = $2::uuid`,
+        [conversation.id, input.userId]
+      ),
+      this.markRead(conversation.id, input.userId),
+    ]);
 
     return {
-      message: {
-        id: msg.id,
-        conversationId: msg.conversation_id,
-        senderUserId: msg.sender_user_id,
-        senderName: input.senderName,
-        senderInitials: initialsFromName(input.senderName),
-        isMe: true,
-        body: msg.body,
-        attachmentLabel: msg.attachment_label,
-        createdAt: msg.created_at.toISOString(),
-      },
+      message: mapMessageRow(msg, input.userId),
       peerUserId: conversation.peerUser?.id ?? null,
       conversationSlug: conversation.slug,
       dmStatus: conversation.dmStatus,
     };
+  },
+
+  async refreshConversationPreview(
+    conversationId: string,
+    conversationType: ConversationType
+  ): Promise<void> {
+    const latestRes = await query<{
+      body: string;
+      deleted_at: Date | null;
+      full_name: string;
+      created_at: Date;
+    }>(
+      `SELECT m.body, m.deleted_at, u.full_name, m.created_at
+       FROM chat_messages m
+       INNER JOIN users u ON u.id = m.sender_user_id
+       WHERE m.conversation_id = $1
+       ORDER BY m.created_at DESC
+       LIMIT 1`,
+      [conversationId]
+    );
+
+    const latest = latestRes.rows[0];
+    if (!latest) return;
+
+    const previewText = latest.deleted_at
+      ? "This message was deleted"
+      : conversationType === "group"
+        ? `${latest.full_name.trim().split(/\s+/)[0] || "Member"}: ${latest.body}`.slice(
+            0,
+            90
+          )
+        : latest.body.slice(0, 90);
+
+    await query(
+      `UPDATE chat_conversations
+       SET last_message_preview = $2
+       WHERE id = $1`,
+      [conversationId, previewText]
+    );
+  },
+
+  async editMessage(input: {
+    slug: string;
+    messageId: string;
+    userId: string;
+    body: string;
+  }): Promise<ChatMessageItem | null> {
+    const conversation = await this.resolveAccessibleConversation(
+      input.slug,
+      input.userId
+    );
+    if (!conversation) return null;
+
+    const updated = await query<MessageRow>(
+      `UPDATE chat_messages m
+       SET body = $3,
+           edited_at = NOW(),
+           updated_at = NOW()
+       FROM users u
+       WHERE m.id = $1::uuid
+         AND m.conversation_id = $2
+         AND m.sender_user_id = $4::uuid
+         AND m.deleted_at IS NULL
+         AND u.id = m.sender_user_id
+       RETURNING
+         m.id, m.conversation_id, m.sender_user_id, u.full_name, m.body,
+         m.attachment_label, m.delivered_at, m.seen_at, m.edited_at,
+         m.deleted_at, m.updated_at, m.created_at`,
+      [input.messageId, conversation.id, input.body.trim(), input.userId]
+    );
+
+    const row = updated.rows[0];
+    if (!row) return null;
+
+    await this.refreshConversationPreview(
+      conversation.id,
+      conversation.conversationType
+    );
+
+    return mapMessageRow(row, input.userId);
+  },
+
+  async deleteMessage(input: {
+    slug: string;
+    messageId: string;
+    userId: string;
+  }): Promise<ChatMessageItem | null> {
+    const conversation = await this.resolveAccessibleConversation(
+      input.slug,
+      input.userId
+    );
+    if (!conversation) return null;
+
+    const updated = await query<MessageRow>(
+      `UPDATE chat_messages m
+       SET body = '',
+           attachment_label = NULL,
+           deleted_at = NOW(),
+           updated_at = NOW()
+       FROM users u
+       WHERE m.id = $1::uuid
+         AND m.conversation_id = $2
+         AND m.sender_user_id = $3::uuid
+         AND m.deleted_at IS NULL
+         AND u.id = m.sender_user_id
+       RETURNING
+         m.id, m.conversation_id, m.sender_user_id, u.full_name, m.body,
+         m.attachment_label, m.delivered_at, m.seen_at, m.edited_at,
+         m.deleted_at, m.updated_at, m.created_at`,
+      [input.messageId, conversation.id, input.userId]
+    );
+
+    const row = updated.rows[0];
+    if (!row) return null;
+
+    await this.refreshConversationPreview(
+      conversation.id,
+      conversation.conversationType
+    );
+
+    return mapMessageRow(row, input.userId);
   },
 };

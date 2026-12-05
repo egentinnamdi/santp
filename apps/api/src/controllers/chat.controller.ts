@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../middlewares/error.middleware.js";
 import { ChatModel } from "../models/chat.model.js";
 import { NotificationModel } from "../models/notification.model.js";
+import { pushService } from "../services/push.service.js";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -35,6 +36,136 @@ export const ChatController = {
         await ChatModel.setPresence(req.user.id, false);
       }
       res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async getVapidPublicKey(
+    _req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      res.status(200).json({
+        success: true,
+        publicKey: pushService.getPublicKey(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async subscribePush(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Please sign in to enable notifications.", 401);
+      }
+      const { endpoint, keys } = req.body as {
+        endpoint: string;
+        keys: { p256dh: string; auth: string };
+      };
+      await pushService.saveSubscription(
+        req.user.id,
+        { endpoint, keys },
+        req.get("user-agent") ?? null
+      );
+      res.status(200).json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async unsubscribePush(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Please sign in first.", 401);
+      }
+      const { endpoint } = req.body as { endpoint: string };
+      await pushService.removeSubscription(req.user.id, endpoint);
+      res.status(200).json({ success: true });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async setTyping(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Please sign in first.", 401);
+      }
+      const { slug } = req.params as { slug: string };
+      const { isTyping } = req.body as { isTyping: boolean };
+      await ChatModel.setTyping(slug, req.user.id, Boolean(isTyping));
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async editMessage(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Please sign in first.", 401);
+      }
+      const { slug, messageId } = req.params as {
+        slug: string;
+        messageId: string;
+      };
+      const { body } = req.body as { body: string };
+      const message = await ChatModel.editMessage({
+        slug,
+        messageId,
+        userId: req.user.id,
+        body,
+      });
+      if (!message) {
+        throw new AppError("Message not found or cannot be edited.", 404);
+      }
+      res.status(200).json({ success: true, message });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async deleteMessage(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Please sign in first.", 401);
+      }
+      const { slug, messageId } = req.params as {
+        slug: string;
+        messageId: string;
+      };
+      const message = await ChatModel.deleteMessage({
+        slug,
+        messageId,
+        userId: req.user.id,
+      });
+      if (!message) {
+        throw new AppError("Message not found or already deleted.", 404);
+      }
+      res.status(200).json({ success: true, message });
     } catch (error) {
       next(error);
     }
@@ -122,23 +253,44 @@ export const ChatController = {
         throw new AppError("Chat request not found or already handled.", 404);
       }
 
-      // Notify the user who sent the initial chat message
+      // Notify the user who sent the initial chat message (in-app + Web Push)
       if (action === "accept") {
-        await NotificationModel.create({
-          userId: outcome.initiatorUserId,
-          type: "chat",
-          title: `${req.user.full_name} accepted your chat`,
-          body: `${req.user.full_name} accepted your message and added you to their chat list.`,
-          targetHref: `/chats/${outcome.conversation.slug}`,
-        }).catch(() => {});
+        const title = `${req.user.full_name} accepted your chat`;
+        const body = `${req.user.full_name} accepted your message and added you to their chat list.`;
+        const targetHref = `/chats/${outcome.conversation.slug}`;
+        await Promise.allSettled([
+          NotificationModel.create({
+            userId: outcome.initiatorUserId,
+            type: "chat",
+            title,
+            body,
+            targetHref,
+          }),
+          pushService.sendPushToUser(outcome.initiatorUserId, {
+            title,
+            body,
+            url: targetHref,
+            tag: `chat-req-${outcome.conversation.slug}`,
+          }),
+        ]);
       } else {
-        await NotificationModel.create({
-          userId: outcome.initiatorUserId,
-          type: "chat",
-          title: `${req.user.full_name} declined your chat`,
-          body: `${req.user.full_name} declined your chat request.`,
-          targetHref: "/chats",
-        }).catch(() => {});
+        const title = `${req.user.full_name} declined your chat`;
+        const body = `${req.user.full_name} declined your chat request.`;
+        await Promise.allSettled([
+          NotificationModel.create({
+            userId: outcome.initiatorUserId,
+            type: "chat",
+            title,
+            body,
+            targetHref: "/chats",
+          }),
+          pushService.sendPushToUser(outcome.initiatorUserId, {
+            title,
+            body,
+            url: "/chats",
+            tag: `chat-req-${outcome.conversation.slug}`,
+          }),
+        ]);
       }
 
       res.status(200).json({
@@ -168,6 +320,8 @@ export const ChatController = {
       }
 
       const q = typeof req.query.q === "string" ? req.query.q : undefined;
+
+      await ChatModel.markDeliveredForUser(req.user.id);
 
       const [conversations, activeNow] = await Promise.all([
         ChatModel.listConversations(req.user.id, q),
@@ -239,16 +393,34 @@ export const ChatController = {
       }
 
       if (sent.peerUserId) {
-        await NotificationModel.create({
-          userId: sent.peerUserId,
-          type: "chat",
-          title:
-            sent.dmStatus === "pending"
-              ? `Chat request from ${req.user.full_name}`
-              : `New message from ${req.user.full_name}`,
-          body: sent.message.body.slice(0, 120),
-          targetHref: "/chats",
-        }).catch(() => {});
+        const notifTitle =
+          sent.dmStatus === "pending"
+            ? `Chat request from ${req.user.full_name}`
+            : req.user.full_name;
+        const notifBody = sent.message.body.slice(0, 120);
+        const targetHref =
+          sent.dmStatus === "pending"
+            ? "/chats"
+            : `/chats/${sent.conversationSlug}`;
+
+        await Promise.allSettled([
+          NotificationModel.create({
+            userId: sent.peerUserId,
+            type: "chat",
+            title:
+              sent.dmStatus === "pending"
+                ? `Chat request from ${req.user.full_name}`
+                : `New message from ${req.user.full_name}`,
+            body: notifBody,
+            targetHref,
+          }),
+          pushService.sendPushToUser(sent.peerUserId, {
+            title: notifTitle,
+            body: notifBody,
+            url: targetHref,
+            tag: `chat-${sent.conversationSlug}`,
+          }),
+        ]);
       }
 
       res.status(201).json({
@@ -293,6 +465,7 @@ export const ChatController = {
           : new Date().toISOString();
       let lastDmStatus = conversation.dmStatus;
       let lastPeerOnline = conversation.peerUser?.isOnline ?? false;
+      let lastTypingKey = "";
 
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -310,36 +483,49 @@ export const ChatController = {
       const maxWindowMs = 24_000;
 
       while (!closed && Date.now() - startedAt < maxWindowMs) {
-        const [fresh, latestConv] = await Promise.all([
+        const [fresh, latestConv, typingUsers] = await Promise.all([
           ChatModel.getMessagesAfter(conversation.id, cursor, req.user.id),
           ChatModel.resolveAccessibleConversation(slug, req.user.id),
+          ChatModel.listTypingUsers(conversation.id, req.user.id),
         ]);
 
         if (fresh.length > 0 && !closed) {
-          cursor = fresh[fresh.length - 1].createdAt;
-          await ChatModel.markRead(conversation.id, req.user.id);
+          let maxUpdated = new Date(cursor).getTime();
+          for (const m of fresh) {
+            const ms = new Date(m.updatedAt).getTime();
+            if (ms > maxUpdated) maxUpdated = ms;
+          }
+          cursor = new Date(maxUpdated).toISOString();
+
+          if (fresh.some((m) => !m.isMe)) {
+            await ChatModel.markRead(conversation.id, req.user.id);
+          }
+
           res.write(
             `event: messages\ndata: ${JSON.stringify({ messages: fresh, cursor })}\n\n`
           );
         }
 
         const peerOnlineNow = latestConv?.peerUser?.isOnline ?? false;
+        const typingKey = typingUsers.map((u) => u.id).join(",");
         if (
           latestConv &&
           (latestConv.dmStatus !== lastDmStatus ||
-            peerOnlineNow !== lastPeerOnline) &&
+            peerOnlineNow !== lastPeerOnline ||
+            typingKey !== lastTypingKey) &&
           !closed
         ) {
           lastDmStatus = latestConv.dmStatus;
           lastPeerOnline = peerOnlineNow;
+          lastTypingKey = typingKey;
           res.write(
-            `event: meta\ndata: ${JSON.stringify({ conversation: latestConv })}\n\n`
+            `event: meta\ndata: ${JSON.stringify({ conversation: latestConv, typingUsers })}\n\n`
           );
         } else if (fresh.length === 0 && !closed) {
           res.write(`: ping\n\n`);
         }
 
-        await sleep(750);
+        await sleep(600);
       }
 
       if (!closed) {
@@ -382,6 +568,7 @@ export const ChatController = {
       const maxWindowMs = 24_000;
 
       while (!closed && Date.now() - startedAt < maxWindowMs) {
+        await ChatModel.markDeliveredForUser(req.user.id);
         const [conversations, activeNow] = await Promise.all([
           ChatModel.listConversations(req.user.id),
           ChatModel.listActiveContacts(req.user.id),

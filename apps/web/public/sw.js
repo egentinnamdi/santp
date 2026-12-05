@@ -1,5 +1,5 @@
-const STATIC_CACHE = "santp-static-v3";
-const ASSET_CACHE = "santp-assets-v3";
+const STATIC_CACHE = "santp-static-v4";
+const ASSET_CACHE = "santp-assets-v4";
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   "/",
@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
+  "/assets/chats/chat-bg-pattern.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -74,4 +75,86 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+// Real-time Web Push Notifications (Phase 6 Chats)
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+
+  let payload = {
+    title: "SANTP",
+    body: "You have a new message",
+    url: "/chats",
+    tag: "santp-chat",
+  };
+
+  try {
+    const parsed = event.data.json();
+    payload = {
+      title: parsed.title || payload.title,
+      body: parsed.body || payload.body,
+      url: parsed.url || payload.url,
+      tag: parsed.tag || payload.tag,
+    };
+  } catch {
+    payload.body = event.data.text() || payload.body;
+  }
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        const targetPath = new URL(payload.url, self.location.origin).pathname;
+        const alreadyViewingThread = clientList.some((client) => {
+          try {
+            const clientPath = new URL(client.url).pathname;
+            return (
+              client.visibilityState === "visible" &&
+              client.focused &&
+              clientPath === targetPath
+            );
+          } catch {
+            return false;
+          }
+        });
+
+        if (alreadyViewingThread) return;
+
+        return self.registration.showNotification(payload.title, {
+          body: payload.body,
+          icon: "/icons/icon-192x192.png",
+          badge: "/icons/icon-192x192.png",
+          tag: payload.tag,
+          renotify: true,
+          data: { url: payload.url },
+        });
+      })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl =
+    (event.notification.data && event.notification.data.url) || "/chats";
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clientList) => {
+        const fullTarget = new URL(targetUrl, self.location.origin).href;
+        for (const client of clientList) {
+          if ("focus" in client) {
+            if (client.url === fullTarget) {
+              return client.focus();
+            }
+            if ("navigate" in client) {
+              return client.navigate(fullTarget).then((c) => c && c.focus());
+            }
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(fullTarget);
+        }
+      })
+  );
 });

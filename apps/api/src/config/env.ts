@@ -16,6 +16,11 @@ const envSchema = z.object({
   SMTP_FROM: z
     .string()
     .default("SANTP EdTech Academy <noreply@santpedtechacademy.com>"),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z
+    .string()
+    .default("mailto:noreply@santpedtechacademy.com"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -64,4 +69,16 @@ export function getSmtpConfig() {
   }
 
   return { host, port, user, pass, from };
+}
+
+export function getVapidConfig() {
+  const publicKey = (process.env.VAPID_PUBLIC_KEY || env.VAPID_PUBLIC_KEY || "").trim();
+  const privateKey = (process.env.VAPID_PRIVATE_KEY || env.VAPID_PRIVATE_KEY || "").trim();
+  const subject = (process.env.VAPID_SUBJECT || env.VAPID_SUBJECT || "mailto:noreply@santpedtechacademy.com").trim();
+
+  if (!publicKey || !privateKey) {
+    return null;
+  }
+
+  return { publicKey, privateKey, subject };
 }
