@@ -229,6 +229,208 @@ export function getAuthenticatedHomeRoute(user: AuthUser): "/home" | "/pending" 
   return user.approvalStatus === "approved" ? "/home" : "/pending";
 }
 
+export interface AnnouncementItem {
+  id: string;
+  label: string;
+  title: string;
+  targetHref: string;
+}
+
+export interface TrainingItem {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  scheduleLabel: string;
+  lessonsCount: number;
+  isFree: boolean;
+  isFeatured: boolean;
+  thumbnailUrl: string | null;
+  isJoined: boolean;
+}
+
+export interface NewsPostItem {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  authorLabel: string;
+  thumbnailUrl: string | null;
+  publishedAt: string;
+}
+
+export interface HomeFeedData {
+  announcement: AnnouncementItem | null;
+  featuredTraining: TrainingItem | null;
+  latestNews: NewsPostItem[];
+  unreadNotifications: number;
+}
+
+export type NotificationType =
+  | "approval"
+  | "news"
+  | "chat"
+  | "training"
+  | "social"
+  | "system";
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  targetHref: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export type SearchScope = "all" | "trainings" | "news" | "people";
+
+export type SearchResultItem =
+  | {
+      kind: "training";
+      id: string;
+      slug: string;
+      title: string;
+      subtitle: string;
+      thumbnailUrl: string | null;
+      isFree: boolean;
+    }
+  | {
+      kind: "news";
+      id: string;
+      slug: string;
+      title: string;
+      subtitle: string;
+      publishedAt: string;
+      thumbnailUrl: string | null;
+    }
+  | {
+      kind: "person";
+      id: string;
+      fullName: string;
+      subtitle: string;
+      memberType: MemberType;
+      department: string | null;
+    };
+
+export interface AdminUserCounts {
+  pending: number;
+  approved: number;
+  rejected: number;
+  total: number;
+}
+
+export const homeApi = {
+  getFeed() {
+    return apiRequest<{ success: true; data: HomeFeedData }>("/home", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  joinTraining(trainingId: string) {
+    return apiRequest<{ success: true; joined: boolean; message: string }>(
+      `/home/trainings/${trainingId}/join`,
+      {
+        method: "POST",
+      }
+    );
+  },
+};
+
+export const notificationsApi = {
+  list() {
+    return apiRequest<{
+      success: true;
+      unreadCount: number;
+      notifications: NotificationItem[];
+    }>("/notifications", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  markRead(id: string) {
+    return apiRequest<{ success: true; notification: NotificationItem }>(
+      `/notifications/${id}/read`,
+      {
+        method: "PATCH",
+      }
+    );
+  },
+
+  markAllRead() {
+    return apiRequest<{ success: true; markedCount: number }>(
+      "/notifications/read-all",
+      {
+        method: "POST",
+      }
+    );
+  },
+};
+
+export const searchApi = {
+  query(q: string, type: SearchScope = "all") {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    params.set("type", type);
+
+    return apiRequest<{
+      success: true;
+      query: string;
+      scope: SearchScope;
+      total: number;
+      results: SearchResultItem[];
+    }>(`/search?${params.toString()}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+};
+
+export const adminApi = {
+  listUsers(options: { status?: ApprovalStatus | "all"; q?: string } = {}) {
+    const params = new URLSearchParams();
+    if (options.status) params.set("status", options.status);
+    if (options.q?.trim()) params.set("q", options.q.trim());
+
+    return apiRequest<{
+      success: true;
+      counts: AdminUserCounts;
+      users: AuthUser[];
+    }>(`/admin/users?${params.toString()}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  updateUserStatus(userId: string, status: ApprovalStatus) {
+    return apiRequest<{ success: true; message: string; user: AuthUser }>(
+      `/admin/users/${userId}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }
+    );
+  },
+};
+
+export function formatRelativeTime(isoDate: string): string {
+  const diffMs = Date.now() - new Date(isoDate).getTime();
+  const minutes = Math.max(1, Math.floor(diffMs / 60_000));
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(isoDate).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
 export const MEMBER_TYPE_META: Record<
   MemberType,
   {

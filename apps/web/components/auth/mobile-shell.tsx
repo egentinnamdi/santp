@@ -4,12 +4,16 @@ interface MobileShellProps {
   children: React.ReactNode;
   className?: string;
   surface?: "white" | "navy" | "blue";
+  bleedTop?: boolean;
+  bleedBottom?: boolean;
 }
 
 export function MobileShell({
   children,
   className,
   surface = "white",
+  bleedTop = false,
+  bleedBottom = false,
 }: MobileShellProps) {
   const surfaceStyles = {
     white: "bg-white text-[#111111]",
@@ -21,7 +25,10 @@ export function MobileShell({
     <div className="flex min-h-dvh w-full justify-center bg-[#edf1f7] sm:py-6">
       <main
         className={cn(
-          "pwa-safe-y pl-safe pr-safe relative flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-hidden sm:min-h-[844px] sm:rounded-[32px] sm:shadow-[0_24px_60px_rgba(7,26,82,0.14)]",
+          "pl-safe pr-safe relative flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-hidden sm:min-h-[844px] sm:rounded-[32px] sm:shadow-[0_24px_60px_rgba(7,26,82,0.14)]",
+          !bleedTop && !bleedBottom && "pwa-safe-y",
+          !bleedTop && bleedBottom && "pwa-safe-top",
+          bleedTop && !bleedBottom && "pwa-safe-bottom",
           surfaceStyles
         )}
       >

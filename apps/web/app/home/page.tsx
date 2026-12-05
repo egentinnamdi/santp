@@ -1,42 +1,197 @@
 "use client";
 
-import { motion } from "motion/react";
+import { LogOut, ShieldCheck, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
-import { FadeUp, SPRING_SNAPPY } from "@/components/motion/primitives";
 import {
+  FadeUp,
+  SPRING_SNAPPY,
+  STANDARD_EASE,
+} from "@/components/motion/primitives";
+import { BottomTabBar } from "@/components/navigation/bottom-tab-bar";
+import {
+  ApiError,
   authApi,
   type AuthUser,
+  formatRelativeTime,
+  homeApi,
+  type HomeFeedData,
   isGuestMode,
   MEMBER_TYPE_META,
   setGuestMode,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export default function PhaseOneHomeHandoffPage() {
+const EXPLORE_ITEMS = [
+  {
+    key: "learn",
+    label: "Learn",
+    bg: "bg-[#eaf0fd]",
+    icon: "/assets/home/explore-learn.svg",
+    href: "/search?type=trainings",
+    phase: "Phase 3",
+  },
+  {
+    key: "market",
+    label: "Market",
+    bg: "bg-[#fff1e3]",
+    icon: "/assets/home/explore-market.svg",
+    phase: "Phase 10",
+  },
+  {
+    key: "showcase",
+    label: "Showcase",
+    bg: "bg-[#eaf0fd]",
+    icon: "/assets/home/explore-showcase.svg",
+    phase: "Phase 8",
+  },
+  {
+    key: "pageant",
+    label: "Pageant",
+    bg: "bg-[#eaf0fd]",
+    icon: "/assets/home/explore-pageant.svg",
+    phase: "Phase 9",
+  },
+  {
+    key: "careers",
+    label: "Careers",
+    bg: "bg-[#eaf0fd]",
+    icon: "/assets/home/explore-careers.svg",
+    phase: "Phase 11",
+  },
+  {
+    key: "sports",
+    label: "Sports",
+    bg: "bg-[#eaf0fd]",
+    icon: "/assets/home/explore-sports.svg",
+    phase: "Phase 12",
+  },
+  {
+    key: "fun",
+    label: "Fun",
+    bg: "bg-[#fff1e3]",
+    icon: "/assets/home/explore-fun.svg",
+    phase: "Phase 13",
+  },
+  {
+    key: "gallery",
+    label: "Gallery",
+    bg: "bg-[#eaf0fd]",
+    icon: "/assets/home/explore-gallery.svg",
+    phase: "Phase 14",
+  },
+] as const;
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning,";
+  if (hour < 17) return "Good afternoon,";
+  return "Good evening,";
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+export default function HomePage() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [guest, setGuest] = useState(false);
+  const [feed, setFeed] = useState<HomeFeedData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [joining, setJoining] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  const showToast = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((current) => (current === message ? null : current));
+    }, 2800);
+  };
+
   useEffect(() => {
-    void authApi
-      .getMe()
-      .then((res) => {
-        if (res.authenticated && res.user) {
-          setUser(res.user);
+    let active = true;
+
+    async function load() {
+      try {
+        const [meRes, feedRes] = await Promise.all([
+          authApi.getMe(),
+          homeApi.getFeed(),
+        ]);
+
+        if (!active) return;
+
+        if (meRes.authenticated && meRes.user) {
+          setUser(meRes.user);
+        } else {
+          setGuest(isGuestMode());
         }
-        setGuest(isGuestMode());
-      })
-      .catch(() => {
-        setGuest(isGuestMode());
-      })
-      .finally(() => setLoading(false));
+
+        setFeed(feedRes.data);
+      } catch {
+        if (active) {
+          setGuest(isGuestMode());
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleJoinTraining = async () => {
+    const training = feed?.featuredTraining;
+    if (!training || joining) return;
+
+    if (!user) {
+      showToast("Log in to reserve your seat in this training.");
+      router.push("/login");
+      return;
+    }
+
+    if (training.isJoined) {
+      showToast("You're already registered for this training.");
+      return;
+    }
+
+    setJoining(true);
+    try {
+      const res = await homeApi.joinTraining(training.id);
+      setFeed((prev) =>
+        prev && prev.featuredTraining
+          ? {
+              ...prev,
+              featuredTraining: { ...prev.featuredTraining, isJoined: true },
+              unreadNotifications: prev.unreadNotifications + 1,
+            }
+          : prev
+      );
+      showToast(res.message);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        showToast(err.message);
+      } else {
+        showToast("Could not join training right now.");
+      }
+    } finally {
+      setJoining(false);
+    }
+  };
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -44,114 +199,428 @@ export default function PhaseOneHomeHandoffPage() {
       await authApi.logout();
     } finally {
       setGuestMode(false);
-      router.push("/");
+      setAccountSheetOpen(false);
+      router.replace("/login");
     }
   };
+
+  const firstName = user
+    ? user.fullName.trim().split(/\s+/)[0]
+    : guest
+      ? "Guest"
+      : "Explorer";
 
   const badge = user
     ? MEMBER_TYPE_META[user.memberType]
     : MEMBER_TYPE_META.guest;
 
+  const announcement =
+    user?.approvalStatus === "pending"
+      ? {
+          label: "IMPORTANT",
+          title: "New members: confirm your profile",
+          targetHref: "/pending",
+        }
+      : feed?.announcement ?? {
+          label: "IMPORTANT",
+          title: "New members: confirm your profile",
+          targetHref: "/notifications",
+        };
+
   return (
-    <MobileShell surface="white" className="justify-between px-6 pb-8 pt-10">
-      <div>
-        <FadeUp className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-[48px] items-center justify-center rounded-[14px] border border-[#e6e9f0] bg-white">
+    <MobileShell surface="white" bleedTop bleedBottom className="relative">
+      {/* Scrollable Home Content */}
+      <div className="flex-1 pb-10">
+        {/* Deep Navy Rounded Header */}
+        <header className="pwa-safe-top rounded-b-[28px] bg-[#071a52] px-6 pb-6">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setAccountSheetOpen(true)}
+              className="flex cursor-pointer items-center gap-3 text-left"
+            >
+              <div className="flex size-[48px] shrink-0 items-center justify-center rounded-full border-2 border-white/20 bg-[#19307a] text-[15px] font-extrabold text-white">
+                {user ? getInitials(user.fullName) : "SA"}
+              </div>
+              <div>
+                <p className="text-[13px] font-medium leading-tight text-[#b9c6ea]">
+                  {getGreeting()}
+                </p>
+                <p className="mt-0.5 text-[18px] font-bold leading-tight text-white">
+                  {loading ? "..." : firstName}
+                </p>
+              </div>
+            </button>
+
+            <Link
+              href="/notifications"
+              aria-label="Notifications"
+              className="relative flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#19307a] transition-transform active:scale-95"
+            >
               <Image
-                src="/assets/brand/santp-mark.svg"
-                alt="SANTP"
-                width={32}
-                height={32}
+                src="/assets/home/bell.svg"
+                alt=""
+                width={20}
+                height={20}
                 unoptimized
-                className="size-[32px]"
+                className="size-[20px]"
               />
-            </div>
-            <div>
-              <p className="text-[12px] font-semibold text-[#5b6472]">
-                SANTP EdTech Academy
-              </p>
-              <p className="text-[16px] font-extrabold text-[#071a52]">
-                {loading
-                  ? "Checking session..."
-                  : user
-                    ? user.fullName
-                    : guest
-                      ? "Guest Explorer"
-                      : "Visitor"}
-              </p>
-            </div>
+              {(feed?.unreadNotifications ?? 0) > 0 && (
+                <span className="absolute right-[10px] top-[11px] size-[9px] rounded-full bg-[#ff7a00] ring-2 ring-[#19307a]" />
+              )}
+            </Link>
           </div>
 
-          <span
-            className={cn(
-              "inline-flex h-[28px] items-center rounded-full px-3 text-[11px] font-bold",
-              badge.pillBg,
-              badge.pillText
-            )}
-          >
-            {badge.label}
-          </span>
-        </FadeUp>
+          {/* Member Tag + Admin Quick Access */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAccountSheetOpen(true)}
+              className={cn(
+                "inline-flex h-[26px] cursor-pointer items-center rounded-full px-3 text-[12px] font-bold",
+                badge.pillBg,
+                badge.pillText
+              )}
+            >
+              {badge.label}
+            </button>
 
-        <FadeUp delay={0.1}>
-          <div className="mt-8 rounded-[24px] bg-[#071a52] p-6 text-white shadow-[0_14px_32px_rgba(7,26,82,0.18)]">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#ff7a00]">
-              PHASE 1 COMPLETE
-            </p>
-            <h1 className="mt-2 text-[24px] font-extrabold leading-tight">
-              Onboarding &amp; Sign In Verified
-            </h1>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-[#b9c6ea]">
-              {user
-                ? `Signed in as ${user.email} (${user.approvalStatus}).`
-                : "Browsing in guest mode."}{" "}
-              Phase 2 (Home, search &amp; notifications) will mount right here
-              next.
-            </p>
-
-            {user?.approvalStatus === "pending" && (
+            {user?.role === "admin" && (
               <Link
-                href="/pending"
-                className="mt-4 inline-flex h-[40px] items-center rounded-[12px] bg-[#ff7a00] px-4 text-[13px] font-bold text-[#111111]"
+                href="/admin"
+                className="inline-flex h-[26px] items-center gap-1 rounded-full bg-[#ff7a00] px-3 text-[11px] font-extrabold text-[#111111] transition-transform active:scale-95"
               >
-                View pending pass
+                <ShieldCheck className="size-3.5" />
+                Admin
               </Link>
             )}
           </div>
-        </FadeUp>
+
+          {/* Search Bar Trigger */}
+          <Link
+            href="/search"
+            className="mt-5 flex h-[52px] w-full items-center gap-3 rounded-[16px] bg-white px-4 transition-transform active:scale-[0.99]"
+          >
+            <Image
+              src="/assets/home/search.svg"
+              alt=""
+              width={20}
+              height={20}
+              unoptimized
+              className="size-[20px] shrink-0"
+            />
+            <span className="text-[14px] font-normal text-[#5b6472]">
+              Search trainings, news, people
+            </span>
+          </Link>
+        </header>
+
+        <div className="space-y-6 px-6 pt-5">
+          {/* Important Message Banner */}
+          <FadeUp>
+            <Link
+              href={announcement.targetHref}
+              className="relative flex min-h-[72px] w-full items-center justify-between overflow-hidden rounded-[18px] bg-[#fff1e3] py-3.5 pl-[22px] pr-4 transition-transform active:scale-[0.99]"
+            >
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0 left-0 top-0 w-[6px] bg-[#ff7a00]"
+              />
+              <div className="min-w-0 pr-3">
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.02em] text-[#a64f00]">
+                  {announcement.label}
+                </p>
+                <p className="mt-1 truncate text-[13px] font-semibold text-[#111111]">
+                  {announcement.title}
+                </p>
+              </div>
+              <Image
+                src="/assets/home/arrow-right.svg"
+                alt=""
+                width={18}
+                height={18}
+                unoptimized
+                className="size-[18px] shrink-0"
+              />
+            </Link>
+          </FadeUp>
+
+          {/* Next Training */}
+          <FadeUp delay={0.06}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-bold text-[#111111]">
+                Next training
+              </h2>
+              <Link
+                href="/search?type=trainings"
+                className="text-[13px] font-bold text-[#0a47c2]"
+              >
+                See all
+              </Link>
+            </div>
+
+            {feed?.featuredTraining ? (
+              <div className="relative mt-3.5 overflow-hidden rounded-[24px] bg-[#0a47c2] p-5 text-white shadow-[0_12px_28px_rgba(10,71,194,0.22)]">
+                {/* Decorative Orange Ring */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-12 -top-[72px] size-[156px] rounded-full border-[22px] border-[#ff7a00]"
+                />
+
+                {feed.featuredTraining.isFree && (
+                  <span className="relative z-10 inline-flex h-[24px] items-center rounded-full bg-white px-3 text-[12px] font-bold text-[#0a47c2]">
+                    FREE
+                  </span>
+                )}
+
+                <div className="relative z-10 mt-2.5 flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="max-w-[200px] text-[22px] font-extrabold leading-[1.2] tracking-[-0.44px] text-white">
+                      {feed.featuredTraining.title}
+                    </h3>
+                    <p className="mt-2.5 text-[12px] font-medium text-[#d5e0ff]">
+                      {feed.featuredTraining.scheduleLabel}
+                    </p>
+                  </div>
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    transition={SPRING_SNAPPY}
+                    disabled={joining}
+                    onClick={() => void handleJoinTraining()}
+                    className={cn(
+                      "inline-flex h-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full px-4 text-[12px] font-bold",
+                      feed.featuredTraining.isJoined
+                        ? "bg-white text-[#0a47c2]"
+                        : "bg-[#ff7a00] text-[#111111]"
+                    )}
+                  >
+                    {joining
+                      ? "..."
+                      : feed.featuredTraining.isJoined
+                        ? "Joined ✓"
+                        : "Join"}
+                  </motion.button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3.5 h-[128px] animate-pulse rounded-[24px] bg-[#eaf0fd]" />
+            )}
+          </FadeUp>
+
+          {/* Explore 2x4 Grid */}
+          <FadeUp delay={0.12}>
+            <h2 className="text-[18px] font-extrabold text-[#111111]">
+              Explore
+            </h2>
+            <div className="mt-3.5 grid grid-cols-4 gap-x-3.5 gap-y-4">
+              {EXPLORE_ITEMS.map((item) => {
+                const tile = (
+                  <div className="flex flex-col items-center">
+                    <div
+                      className={cn(
+                        "flex h-[56px] w-full items-center justify-center rounded-[16px] transition-transform active:scale-95",
+                        item.bg
+                      )}
+                    >
+                      <Image
+                        src={item.icon}
+                        alt=""
+                        width={22}
+                        height={22}
+                        unoptimized
+                        className="size-[22px]"
+                      />
+                    </div>
+                    <span className="mt-1.5 text-[11px] font-bold text-[#111111]">
+                      {item.label}
+                    </span>
+                  </div>
+                );
+
+                if ("href" in item && item.href) {
+                  return (
+                    <Link key={item.key} href={item.href}>
+                      {tile}
+                    </Link>
+                  );
+                }
+
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() =>
+                      showToast(`${item.label} opens in ${item.phase}.`)
+                    }
+                    className="cursor-pointer"
+                  >
+                    {tile}
+                  </button>
+                );
+              })}
+            </div>
+          </FadeUp>
+
+          {/* Latest News */}
+          <FadeUp delay={0.18}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[18px] font-bold text-[#111111]">
+                Latest news
+              </h2>
+              <Link
+                href="/search?type=news"
+                className="text-[13px] font-bold text-[#0a47c2]"
+              >
+                See all
+              </Link>
+            </div>
+
+            <div className="mt-3.5 space-y-4">
+              {(feed?.latestNews ?? []).map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/search?type=news&q=${encodeURIComponent(item.title)}`}
+                  className="flex items-center gap-3 rounded-[14px] transition-opacity active:opacity-80"
+                >
+                  <div className="relative h-[44px] w-[68px] shrink-0 overflow-hidden rounded-[10px] bg-[#f4f6fb]">
+                    {item.thumbnailUrl && (
+                      <Image
+                        src={item.thumbnailUrl}
+                        alt={item.title}
+                        fill
+                        className="object-cover"
+                      />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-bold text-[#111111]">
+                      {item.title}
+                    </p>
+                    <p className="mt-1 text-[11px] font-normal text-[#5b6472]">
+                      {item.authorLabel} · {formatRelativeTime(item.publishedAt)}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </FadeUp>
+        </div>
       </div>
 
-      <FadeUp delay={0.18} className="mt-8 space-y-3">
-        {user ? (
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.98 }}
-            transition={SPRING_SNAPPY}
-            onClick={() => void handleLogout()}
-            disabled={signingOut}
-            className="flex h-[54px] w-full cursor-pointer items-center justify-center rounded-[16px] bg-[#eaf0fd] text-[15px] font-bold text-[#0a47c2]"
+      {/* Floating Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key="home-toast"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.22, ease: STANDARD_EASE }}
+            className="pointer-events-none fixed bottom-24 left-1/2 z-40 w-[calc(100%-3rem)] max-w-[360px] -translate-x-1/2 rounded-[14px] bg-[#071a52] px-4 py-3 text-center text-[13px] font-semibold text-white shadow-lg"
           >
-            {signingOut ? "Signing out..." : "Sign out"}
-          </motion.button>
-        ) : (
-          <motion.div whileTap={{ scale: 0.98 }} transition={SPRING_SNAPPY}>
-            <Link
-              href="/login"
-              className="flex h-[54px] w-full items-center justify-center rounded-[16px] bg-[#0a47c2] text-[15px] font-bold text-white"
-            >
-              Log in or create account
-            </Link>
+            {toast}
           </motion.div>
         )}
+      </AnimatePresence>
 
-        <Link
-          href="/"
-          className="block py-2 text-center text-[13px] font-semibold text-[#5b6472] hover:text-[#071a52]"
-        >
-          Back to Splash
-        </Link>
-      </FadeUp>
+      {/* Quick Account Drawer (until Phase 7 Profile screen lands) */}
+      <AnimatePresence>
+        {accountSheetOpen && (
+          <motion.div
+            key="account-sheet-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setAccountSheetOpen(false)}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4"
+          >
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={SPRING_SNAPPY}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[398px] rounded-[24px] bg-white p-5 shadow-2xl"
+              style={{
+                marginBottom: "calc(env(safe-area-inset-bottom, 0px) + 8px)",
+              }}
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-[16px] font-extrabold text-[#071a52]">
+                    {user ? user.fullName : "Guest Explorer"}
+                  </p>
+                  <p className="text-[12px] text-[#5b6472]">
+                    {user ? user.email : "Sign in to unlock member features"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAccountSheetOpen(false)}
+                  aria-label="Close"
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-[#f4f6fb] text-[#5b6472]"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="mt-5 space-y-2.5">
+                {user?.role === "admin" && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setAccountSheetOpen(false)}
+                    className="flex h-[48px] w-full items-center justify-center gap-2 rounded-[14px] bg-[#071a52] text-[14px] font-bold text-white"
+                  >
+                    <ShieldCheck className="size-4 text-[#ff7a00]" />
+                    Open Temporary Admin Console
+                  </Link>
+                )}
+
+                {user?.approvalStatus === "pending" && (
+                  <Link
+                    href="/pending"
+                    onClick={() => setAccountSheetOpen(false)}
+                    className="flex h-[48px] w-full items-center justify-center rounded-[14px] bg-[#fff1e3] text-[14px] font-bold text-[#a64f00]"
+                  >
+                    View pending member pass
+                  </Link>
+                )}
+
+                {user ? (
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={() => void handleLogout()}
+                    className="flex h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-[#eaf0fd] text-[14px] font-bold text-[#0a47c2]"
+                  >
+                    <LogOut className="size-4" />
+                    {signingOut ? "Signing out..." : "Sign out"}
+                  </button>
+                ) : (
+                  <Link
+                    href="/login"
+                    onClick={() => setAccountSheetOpen(false)}
+                    className="flex h-[48px] w-full items-center justify-center rounded-[14px] bg-[#0a47c2] text-[14px] font-bold text-white"
+                  >
+                    Log in or create account
+                  </Link>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Shared Bottom Tab Bar */}
+      <BottomTabBar
+        activeTab="home"
+        onUpcomingTab={(label, phase) =>
+          showToast(`${label} is coming in ${phase}.`)
+        }
+        onProfileTap={() => setAccountSheetOpen(true)}
+      />
     </MobileShell>
   );
 }
