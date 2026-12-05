@@ -1,0 +1,208 @@
+export type MemberType = "within" | "outside" | "guest";
+export type ApprovalStatus = "pending" | "approved" | "rejected";
+
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  memberType: MemberType;
+  department: string | null;
+  registrationNumber: string | null;
+  approvalStatus: ApprovalStatus;
+  role: "member" | "admin";
+  approvedAt: string | null;
+  createdAt: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  details?: unknown;
+
+  constructor(message: string, status: number, details?: unknown) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
+}
+
+const API_BASE = "/api/v1";
+
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {}),
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    message?: string;
+    errors?: { fieldErrors?: Record<string, string[]>; formErrors?: string[] };
+  };
+
+  if (!response.ok) {
+    const fieldError = payload.errors?.fieldErrors
+      ? Object.values(payload.errors.fieldErrors).flat()[0]
+      : undefined;
+    const message =
+      fieldError ||
+      payload.message ||
+      "Something went wrong. Please try again.";
+    throw new ApiError(message, response.status, payload.errors);
+  }
+
+  return payload as T;
+}
+
+export interface SignupPayload {
+  fullName: string;
+  email: string;
+  password: string;
+  memberType: "within" | "outside";
+  department?: string;
+  registrationNumber?: string;
+}
+
+export const authApi = {
+  signup(data: SignupPayload) {
+    return apiRequest<{ success: true; message: string; user: AuthUser }>(
+      "/auth/signup",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    );
+  },
+
+  login(data: { email: string; password: string }) {
+    return apiRequest<{ success: true; message: string; user: AuthUser }>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    );
+  },
+
+  logout() {
+    return apiRequest<{ success: true; message: string }>("/auth/logout", {
+      method: "POST",
+    });
+  },
+
+  getMe() {
+    return apiRequest<{
+      success: true;
+      authenticated: boolean;
+      user: AuthUser | null;
+    }>("/auth/me", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  forgotPassword(email: string) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      devResetPath?: string;
+    }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  resetPassword(data: { token: string; password: string }) {
+    return apiRequest<{ success: true; message: string }>(
+      "/auth/reset-password",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    );
+  },
+
+  updateApproval(userId: string, status: "approved" | "rejected") {
+    return apiRequest<{ success: true; user: AuthUser }>(
+      `/auth/users/${userId}/approval`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }
+    );
+  },
+};
+
+const GUEST_STORAGE_KEY = "santp_guest_mode";
+
+export function setGuestMode(active: boolean) {
+  if (typeof window === "undefined") return;
+  if (active) {
+    window.sessionStorage.setItem(GUEST_STORAGE_KEY, "1");
+  } else {
+    window.sessionStorage.removeItem(GUEST_STORAGE_KEY);
+  }
+}
+
+export function isGuestMode(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.sessionStorage.getItem(GUEST_STORAGE_KEY) === "1";
+}
+
+export const MEMBER_TYPE_META: Record<
+  MemberType,
+  {
+    label: string;
+    subtitle: string;
+    barColor: string;
+    pillBg: string;
+    pillText: string;
+  }
+> = {
+  within: {
+    label: "Member · Within",
+    subtitle: "I belong to the academy at UNN",
+    barColor: "bg-[#2e9e2e]",
+    pillBg: "bg-[#e0f3e0]",
+    pillText: "text-[#1c6b1c]",
+  },
+  outside: {
+    label: "Member · Outside",
+    subtitle: "I am joining from outside",
+    barColor: "bg-[#7a54c7]",
+    pillBg: "bg-[#efeafd]",
+    pillText: "text-[#5a35a6]",
+  },
+  guest: {
+    label: "Guest",
+    subtitle: "I only want to look around",
+    barColor: "bg-[#9aa5b8]",
+    pillBg: "bg-[#eef1f6]",
+    pillText: "text-[#5b6472]",
+  },
+};
+
+export const UNN_DEPARTMENTS = [
+  "Computer Science",
+  "Electronic Engineering",
+  "Electrical Engineering",
+  "Mechanical Engineering",
+  "Civil Engineering",
+  "Mathematics",
+  "Physics & Astronomy",
+  "Statistics",
+  "Architecture",
+  "Mass Communication",
+  "Economics",
+  "Business Administration",
+  "Medicine & Surgery",
+  "Pharmacy",
+  "Law",
+  "Education",
+  "Other Department",
+] as const;
