@@ -269,64 +269,68 @@
 }
 
 /* ============================================================================
-   SANTP EdTech Academy — Global Midnight-Navy Dark Mode System
-   Harmonizes all 91 app routes cleanly while preserving brand accents
-   (#071a52 navy, #0a47c2 royal blue, #ff7a00 orange, #2e9e2e green).
+   SANTP EdTech Academy — Standard Neutral Charcoal Dark Mode
+   Balanced dark-grey surfaces (non-blue, non-AMOLED black) with bright,
+   high-contrast typography across all 91 app routes.
    ============================================================================ */
 .dark {
   color-scheme: dark;
-  --santp-surface: #15203b;
-  --santp-border: #223154;
-  --santp-ink: #f1f5f9;
-  --santp-muted: #94a3b8;
+  --background: #18191c;
+  --foreground: #f7f8fa;
+  --card: #222429;
+  --card-foreground: #f7f8fa;
+  --santp-surface: #23252a;
+  --santp-border: #32353c;
+  --santp-ink: #f7f8fa;
+  --santp-muted: #c8cdd6;
 }
 
-/* Outer frame & surfaces */
+/* Outer frame & neutral charcoal surfaces */
 .dark .bg-\[\#edf1f7\] {
-  background-color: #050a16 !important;
+  background-color: #121316 !important;
 }
 .dark .bg-white {
-  background-color: #0d1529 !important;
+  background-color: #18191c !important;
 }
 .dark .bg-white\/95 {
-  background-color: rgba(13, 21, 41, 0.94) !important;
+  background-color: rgba(24, 25, 28, 0.94) !important;
 }
 .dark .bg-white\/90 {
-  background-color: rgba(13, 21, 41, 0.9) !important;
+  background-color: rgba(24, 25, 28, 0.9) !important;
 }
 .dark .bg-white\/85 {
-  background-color: rgba(18, 28, 54, 0.88) !important;
+  background-color: rgba(34, 36, 41, 0.9) !important;
 }
 .dark .bg-white\/80 {
-  background-color: rgba(18, 28, 54, 0.82) !important;
+  background-color: rgba(34, 36, 41, 0.84) !important;
 }
 .dark .bg-\[\#f4f6fb\] {
-  background-color: #15203b !important;
+  background-color: #23252a !important;
 }
 .dark .bg-\[\#f4f6fb\]\/95 {
-  background-color: rgba(13, 21, 41, 0.94) !important;
+  background-color: rgba(24, 25, 28, 0.94) !important;
 }
 .dark .bg-\[\#f9fafd\],
 .dark .hover\:bg-\[\#f9fafd\]:hover {
-  background-color: #15203b !important;
+  background-color: #23252a !important;
 }
 .dark .bg-\[\#eaf0fd\] {
-  background-color: #14264f !important;
+  background-color: #262932 !important;
 }
 .dark .bg-\[\#fff1e3\] {
-  background-color: #2b1e12 !important;
+  background-color: #2d2722 !important;
 }
 .dark .bg-\[\#e0f3e0\],
 .dark .bg-\[\#e6f6e6\] {
-  background-color: #122c1d !important;
+  background-color: #1e2c23 !important;
 }
 .dark .bg-\[\#fdecec\],
 .dark .bg-\[\#fef2f2\] {
-  background-color: #2e1418 !important;
+  background-color: #322023 !important;
 }
 .dark .bg-\[\#e6e9f0\],
 .dark .bg-\[\#d5dae6\] {
-  background-color: #263559 !important;
+  background-color: #32353c !important;
 }
 
 /* Borders & dividers */
@@ -334,46 +338,50 @@
 .dark .border-\[\#f0f2f7\],
 .dark .border-\[\#d5dae6\],
 .dark .border-\[\#c5ccda\] {
-  border-color: #223154 !important;
+  border-color: #32353c !important;
 }
 .dark .border-white {
-  border-color: #0d1529 !important;
+  border-color: #18191c !important;
 }
 .dark .divide-\[\#f2f4f8\] > :not(:last-child) {
-  border-color: #1d2b4a !important;
+  border-color: #2b2e35 !important;
 }
 
-/* Typography contrast */
+/* Bright, crisp typography across every contrast tier */
 .dark .text-\[\#111111\],
 .dark .text-\[\#111\],
 .dark .text-black {
-  color: #f1f5f9 !important;
+  color: #f8f9fb !important;
 }
 .dark .text-\[\#071a52\] {
-  color: #e6eeff !important;
+  color: #ffffff !important;
 }
 .dark .text-\[\#5b6472\],
 .dark .text-\[\#7a8494\],
 .dark .text-\[\#8a93a5\] {
-  color: #94a3b8 !important;
+  color: #cfd4dc !important;
+}
+.dark .text-\[\#b9c6ea\] {
+  color: #e2e8f0 !important;
 }
 .dark .text-\[\#0a47c2\] {
-  color: #6ea0ff !important;
+  color: #7ab4ff !important;
 }
 .dark .text-\[\#1c6b1c\],
-.dark .text-\[\#1e6b1e\] {
-  color: #6ee787 !important;
+.dark .text-\[\#1e6b1e\],
+.dark .text-\[\#179445\] {
+  color: #6ee794 !important;
 }
 .dark .text-\[\#c62828\],
 .dark .text-\[\#d92d20\] {
-  color: #f87171 !important;
+  color: #ff7b7b !important;
 }
 .dark .text-\[\#c45c00\] {
-  color: #ffab5e !important;
+  color: #ffb366 !important;
 }
 .dark .placeholder\:text-\[\#5b6472\]::placeholder,
 .dark .placeholder\:text-\[\#8a93a5\]::placeholder {
-  color: #7c8da8 !important;
+  color: #a6adb8 !important;
 }
 
 /* Preserve dark ink on bright orange (#ff7a00) primary buttons/chips */
@@ -382,9 +390,9 @@
   color: #111111 !important;
 }
 
-/* Keep focus inputs dark & crisp */
+/* Keep focus inputs elevated neutral charcoal */
 .dark .focus-within\:bg-white:focus-within {
-  background-color: #192748 !important;
+  background-color: #2b2e35 !important;
 }
 
 /* Invert monochrome dark-stroke nav icons inside dark circular chrome buttons */
@@ -393,7 +401,7 @@
 .dark img[src$="icon-gear.svg"],
 .dark img[src$="icon-plus.svg"],
 .dark img[src$="icon-next.svg"] {
-  filter: brightness(0) invert(0.92);
+  filter: brightness(0) invert(0.95);
 }
 
 /* Keep switch thumbs crisp white in dark mode */
@@ -401,11 +409,14 @@
   background-color: #ffffff !important;
 }
 
-/* Chat wallpaper dark mode flip: midnight navy canvas + subtle white doodle strokes */
+/* Chat wallpaper dark mode: neutral charcoal canvas + subtle white doodle strokes */
 .dark .santp-chat-canvas {
-  background-color: #091020 !important;
+  background-color: #141518 !important;
+}
+.dark .santp-chat-canvas .bg-white {
+  background-color: #25272d !important;
 }
 .dark .santp-chat-wallpaper {
   filter: none !important;
-  opacity: 0.055 !important;
+  opacity: 0.06 !important;
 }

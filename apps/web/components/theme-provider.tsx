@@ -7,7 +7,7 @@ function ThemeColorSync() {
   const { resolvedTheme } = useTheme();
 
   React.useEffect(() => {
-    const color = resolvedTheme === "dark" ? "#081024" : "#071a52";
+    const color = resolvedTheme === "dark" ? "#18191c" : "#071a52";
     let meta = document.querySelector<HTMLMetaElement>(
       'meta[name="theme-color"]'
     );
