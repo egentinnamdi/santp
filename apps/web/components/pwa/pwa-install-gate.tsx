@@ -84,7 +84,7 @@ export function PwaInstallGate() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: STANDARD_EASE }}
-          className="pt-safe pb-safe fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#071a52] px-5 py-8"
+          className="pwa-safe-y pl-safe pr-safe fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#071a52] px-5"
         >
           {/* Ambient glow circles */}
           <div

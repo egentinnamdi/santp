@@ -21,12 +21,11 @@ export function MobileShell({
     <div className="flex min-h-dvh w-full justify-center bg-[#edf1f7] sm:py-6">
       <main
         className={cn(
-          "pt-safe pb-safe relative flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-hidden sm:min-h-[844px] sm:rounded-[32px] sm:shadow-[0_24px_60px_rgba(7,26,82,0.14)]",
-          surfaceStyles,
-          className
+          "pwa-safe-y pl-safe pr-safe relative flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-hidden sm:min-h-[844px] sm:rounded-[32px] sm:shadow-[0_24px_60px_rgba(7,26,82,0.14)]",
+          surfaceStyles
         )}
       >
-        {children}
+        <div className={cn("flex flex-1 flex-col", className)}>{children}</div>
       </main>
     </div>
   );
