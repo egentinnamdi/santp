@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AdminController } from "../controllers/admin.controller.js";
 import { requireAdmin, requireAuth } from "../middlewares/auth.middleware.js";
 import { validateRequest } from "../middlewares/validate.middleware.js";
+import { MAX_IMPLEMENTED_PHASE } from "../models/system.model.js";
 
 const updateStatusSchema = z.object({
   params: z.object({
@@ -15,7 +16,7 @@ const updateStatusSchema = z.object({
 
 const updatePhaseSchema = z.object({
   body: z.object({
-    phase: z.number().int().min(1).max(14),
+    phase: z.number().int().min(1).max(MAX_IMPLEMENTED_PHASE),
   }),
 });
 

@@ -36,7 +36,8 @@ const EXPLORE_ITEMS = [
     label: "Learn",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-learn.svg",
-    href: "/search?type=trainings",
+    href: "/learn",
+    minPhase: 3,
     phase: "Phase 3",
   },
   {
@@ -44,49 +45,63 @@ const EXPLORE_ITEMS = [
     label: "Market",
     bg: "bg-[#fff1e3]",
     icon: "/assets/home/explore-market.svg",
-    phase: "Phase 10",
+    href: "/marketplace",
+    minPhase: 11,
+    phase: "Phase 11",
   },
   {
     key: "showcase",
     label: "Showcase",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-showcase.svg",
-    phase: "Phase 8",
+    href: "/showcase",
+    minPhase: 9,
+    phase: "Phase 9",
   },
   {
     key: "pageant",
     label: "Pageant",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-pageant.svg",
-    phase: "Phase 9",
+    href: "/pageant",
+    minPhase: 10,
+    phase: "Phase 10",
   },
   {
     key: "careers",
     label: "Careers",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-careers.svg",
-    phase: "Phase 11",
+    href: "/careers",
+    minPhase: 12,
+    phase: "Phase 12",
   },
   {
     key: "sports",
     label: "Sports",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-sports.svg",
-    phase: "Phase 12",
+    href: "/health-sports",
+    minPhase: 13,
+    phase: "Phase 13",
   },
   {
     key: "fun",
     label: "Fun",
     bg: "bg-[#fff1e3]",
     icon: "/assets/home/explore-fun.svg",
-    phase: "Phase 13",
+    href: "/entertainment",
+    minPhase: 14,
+    phase: "Phase 14",
   },
   {
     key: "gallery",
     label: "Gallery",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-gallery.svg",
-    phase: "Phase 14",
+    href: "/gallery",
+    minPhase: 15,
+    phase: "Phase 15",
   },
 ] as const;
 
@@ -512,10 +527,27 @@ export default function HomePage() {
                 );
 
                 if (item.key === "learn") {
+                  const target = phase3Live ? "/learn" : "/search?type=trainings";
                   return (
                     <Link
                       key={item.key}
-                      href={phase3Live ? "/learn" : "/search?type=trainings"}
+                      href={target}
+                      prefetch
+                      onPointerDown={() => router.prefetch(target)}
+                      onClick={() => triggerHaptic(6)}
+                    >
+                      {tile}
+                    </Link>
+                  );
+                }
+
+                if (isPhaseEnabled(item.minPhase)) {
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      prefetch
+                      onPointerDown={() => router.prefetch(item.href)}
                       onClick={() => triggerHaptic(6)}
                     >
                       {tile}

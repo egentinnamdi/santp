@@ -60,7 +60,7 @@ export function resolveApiUrl(path: string): string {
   return new URL(normalizedPath, serviceOrigin).toString();
 }
 
-async function apiRequest<T>(
+export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
