@@ -21,6 +21,7 @@ const envSchema = z.object({
   VAPID_SUBJECT: z
     .string()
     .default("mailto:noreply@santpedtechacademy.com"),
+  PAYSTACK_SECRET_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -81,4 +82,13 @@ export function getVapidConfig() {
   }
 
   return { publicKey, privateKey, subject };
+}
+
+export function getPaystackSecretKey(): string | null {
+  const key = (
+    process.env.PAYSTACK_SECRET_KEY ||
+    env.PAYSTACK_SECRET_KEY ||
+    ""
+  ).trim();
+  return key || null;
 }

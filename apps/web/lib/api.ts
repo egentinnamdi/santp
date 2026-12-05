@@ -529,6 +529,62 @@ export interface ChatMessageItem {
   createdAt: string;
 }
 
+export type PaymentCategory = "votes" | "seller" | "adverts" | "campaigns";
+export type PaymentMethod = "card" | "bank_transfer" | "ussd";
+export type PaymentStatus = "pending" | "successful" | "failed";
+
+export interface PaymentItemRecord {
+  id: string;
+  slug: string;
+  category: PaymentCategory;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  amountKobo: number;
+  serviceChargeKobo: number;
+  totalKobo: number;
+  isDefaultDue: boolean;
+}
+
+export interface PaymentTransactionRecord {
+  id: string;
+  userId: string;
+  paidBy: string;
+  itemId: string | null;
+  category: PaymentCategory;
+  title: string;
+  shortTitle: string;
+  amountKobo: number;
+  serviceChargeKobo: number;
+  totalKobo: number;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  reference: string;
+  provider: string;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export function formatNaira(kobo: number): string {
+  const naira = Math.round(kobo / 100);
+  return `₦${naira.toLocaleString("en-NG")}`;
+}
+
+export function formatPaymentMethod(method: PaymentMethod): string {
+  if (method === "card") return "Card";
+  if (method === "bank_transfer") return "Bank transfer";
+  return "USSD";
+}
+
+export function formatPaymentDate(iso: string, includeYear = true): string {
+  const date = new Date(iso);
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(includeYear ? { year: "numeric" } : {}),
+  });
+}
+
 export const homeApi = {
   getFeed() {
     return apiRequest<{ success: true; data: HomeFeedData }>("/home", {
@@ -894,6 +950,74 @@ export const chatsApi = {
 
   getInboxStreamUrl(): string {
     return resolveApiUrl("/chats/inbox-stream");
+  },
+};
+
+export const paymentsApi = {
+  getOverview() {
+    return apiRequest<{
+      success: true;
+      authenticated: boolean;
+      dueItem: PaymentItemRecord | null;
+      items: PaymentItemRecord[];
+      recentTransactions: PaymentTransactionRecord[];
+      totalPaidThisTermKobo: number;
+    }>("/payments", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  getItem(slug: string) {
+    return apiRequest<{
+      success: true;
+      item: PaymentItemRecord;
+    }>(`/payments/items/${encodeURIComponent(slug)}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  checkout(data: { itemSlug: string; method: PaymentMethod }) {
+    return apiRequest<{
+      success: true;
+      transaction: PaymentTransactionRecord;
+      authorizationUrl: string | null;
+    }>("/payments/checkout", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  verify(reference: string) {
+    return apiRequest<{
+      success: true;
+      transaction: PaymentTransactionRecord;
+    }>(`/payments/verify/${encodeURIComponent(reference)}`, {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  listHistory() {
+    return apiRequest<{
+      success: true;
+      totalPaidThisTermKobo: number;
+      transactions: PaymentTransactionRecord[];
+    }>("/payments/history", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  getReceipt(reference: string) {
+    return apiRequest<{
+      success: true;
+      transaction: PaymentTransactionRecord;
+    }>(`/payments/receipts/${encodeURIComponent(reference)}`, {
+      method: "GET",
+      cache: "no-store",
+    });
   },
 };
 

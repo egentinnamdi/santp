@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 interface MobileShellProps {
   children: React.ReactNode;
   className?: string;
-  surface?: "white" | "navy" | "blue";
+  surface?: "white" | "navy" | "blue" | "muted";
   bleedTop?: boolean;
   bleedBottom?: boolean;
   /**
@@ -41,6 +41,7 @@ export function MobileShell({
     white: "bg-white text-[#111111]",
     navy: "bg-[#071a52] text-white",
     blue: "bg-[#0a47c2] text-white",
+    muted: "bg-[#f4f6fb] text-[#111111]",
   }[surface];
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
