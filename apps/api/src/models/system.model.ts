@@ -8,7 +8,7 @@ export interface PhaseDefinition {
   routes: string[];
 }
 
-export const MAX_IMPLEMENTED_PHASE = 6;
+export const MAX_IMPLEMENTED_PHASE = 7;
 
 export const PHASE_CATALOG: PhaseDefinition[] = [
   {
@@ -83,6 +83,20 @@ export const PHASE_CATALOG: PhaseDefinition[] = [
       "Real-time SSE chats with doodle wallpaper, timestamps, long-press edit/delete, WhatsApp sent/delivered/seen ticks, typing indicator, Web Push alerts, active-in-app presence & comment-to-DM accept/reject",
     gitTag: "phase-6",
     routes: ["/chats", "/chats/[slug]", "/news/[slug]/comments", "/search"],
+  },
+  {
+    phase: 7,
+    title: "Payments",
+    summary:
+      "Centralized Payments hub (Due now, Paid votes, Seller fee, Adverts, Campaigns), Card/Bank transfer/USSD checkout, Paystack-ready verification, monthly history & shareable/downloadable receipts",
+    gitTag: "phase-7",
+    routes: [
+      "/payments",
+      "/payments/checkout",
+      "/payments/success/[reference]",
+      "/payments/history",
+      "/payments/receipt/[reference]",
+    ],
   },
 ];
 

@@ -56,9 +56,10 @@ const TABS: Array<{
   {
     key: "pay",
     label: "Pay",
-    minPhase: 6,
-    phaseLabel: "Phase 6",
-    activeIcon: "/assets/home/tab-pay.svg",
+    href: "/payments",
+    minPhase: 7,
+    phaseLabel: "Phase 7",
+    activeIcon: "/assets/payments/tab-pay-active.svg",
     inactiveIcon: "/assets/home/tab-pay.svg",
   },
   {

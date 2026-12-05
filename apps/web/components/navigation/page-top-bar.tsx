@@ -11,6 +11,7 @@ interface PageTopBarProps {
   showHome?: boolean;
   rightSlot?: React.ReactNode;
   bordered?: boolean;
+  className?: string;
 }
 
 export function triggerHaptic(ms = 6) {
@@ -29,6 +30,7 @@ export function PageTopBar({
   showHome = true,
   rightSlot,
   bordered = false,
+  className,
 }: PageTopBarProps) {
   const router = useRouter();
 
@@ -36,7 +38,8 @@ export function PageTopBar({
     <header
       className={cn(
         "native-chrome pwa-safe-top z-30 flex shrink-0 items-center justify-between bg-white/95 px-6 pb-3 backdrop-blur-md",
-        bordered && "border-b border-[#f0f2f7]"
+        bordered && "border-b border-[#f0f2f7]",
+        className
       )}
     >
       {backHref ? (
