@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { MessageCircle, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
@@ -16,13 +16,16 @@ import {
   PageTopBar,
   triggerHaptic,
 } from "@/components/navigation/page-top-bar";
-import { PhaseGate } from "@/components/providers/phase-provider";
+import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   ApiError,
+  authApi,
+  type AuthUser,
+  chatsApi,
   newsApi,
   type NewsCommentItem,
 } from "@/lib/api";
-import { invalidateCache } from "@/lib/client-cache";
+import { invalidateCache, setCached } from "@/lib/client-cache";
 import { cn } from "@/lib/utils";
 
 function getInitials(name: string): string {
@@ -35,13 +38,19 @@ function getInitials(name: string): string {
 export default function NewsCommentsPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
+  const { isPhaseEnabled } = usePhase();
+  const phase6Live = isPhaseEnabled(6);
   const slug = params?.slug ?? "";
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const [me, setMe] = useState<AuthUser | null>(null);
   const [comments, setComments] = useState<NewsCommentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState("");
   const [replyTarget, setReplyTarget] = useState<NewsCommentItem | null>(null);
+  const [selectedProfile, setSelectedProfile] =
+    useState<NewsCommentItem | null>(null);
+  const [startingDm, setStartingDm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showSentScreen, setShowSentScreen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -58,9 +67,15 @@ export default function NewsCommentsPage() {
     let active = true;
     (async () => {
       try {
-        const res = await newsApi.listComments(slug);
+        const [commentsRes, meRes] = await Promise.all([
+          newsApi.listComments(slug),
+          authApi.getMe(),
+        ]);
         if (!active) return;
-        setComments(res.comments);
+        setComments(commentsRes.comments);
+        if (meRes.authenticated && meRes.user) {
+          setMe(meRes.user);
+        }
       } catch {
         if (active) showToast("Could not load comments.");
       } finally {
@@ -172,69 +187,149 @@ export default function NewsCommentsPage() {
     }
   };
 
-  const renderComment = (item: NewsCommentItem, isReply = false) => (
-    <div key={item.id} className={cn("flex items-start gap-3", isReply && "pl-10")}>
-      {item.authorAvatarUrl ? (
-        <div className="relative size-[36px] shrink-0 overflow-hidden rounded-full bg-[#f4f6fb]">
-          <Image
-            src={item.authorAvatarUrl}
-            alt={item.authorName}
-            fill
-            unoptimized
-            className="object-cover"
-          />
-        </div>
-      ) : (
-        <div
+  const handleStartDirectChat = async (comment: NewsCommentItem) => {
+    if (startingDm) return;
+    triggerHaptic(8);
+    if (!me) {
+      showToast("Sign in to chat with members.");
+      router.push("/login");
+      return;
+    }
+    if (comment.authorUserId === me.id) {
+      showToast("That's your own comment.");
+      return;
+    }
+
+    setStartingDm(true);
+    try {
+      const res = await chatsApi.openDirectChat(comment.authorUserId);
+      setCached(`chat:meta:${res.conversation.slug}`, res.conversation);
+      setSelectedProfile(null);
+      router.push(`/chats/${res.conversation.slug}`);
+    } catch (err) {
+      showToast(
+        err instanceof ApiError
+          ? err.message
+          : `Could not start chat with ${comment.authorName}.`
+      );
+    } finally {
+      setStartingDm(false);
+    }
+  };
+
+  const renderComment = (item: NewsCommentItem, isReply = false) => {
+    const canMessage = phase6Live && (!me || item.authorUserId !== me.id);
+    return (
+      <div
+        key={item.id}
+        className={cn("flex items-start gap-3", isReply && "pl-10")}
+      >
+        <button
+          type="button"
+          disabled={!canMessage}
+          onClick={() => {
+            if (!canMessage) return;
+            triggerHaptic(6);
+            setSelectedProfile(item);
+          }}
+          aria-label={canMessage ? `Chat with ${item.authorName}` : undefined}
           className={cn(
-            "flex size-[36px] shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold",
-            item.isAdminReply
-              ? "bg-[#071a52] text-white"
-              : "bg-[#eaf0fd] text-[#0a47c2]"
+            "shrink-0 rounded-full",
+            canMessage && "native-press cursor-pointer"
           )}
         >
-          {item.isAdminReply ? "SA" : getInitials(item.authorName)}
-        </div>
-      )}
-
-      <div className="min-w-0 flex-1">
-        <div
-          className={cn(
-            "rounded-[18px] px-3.5 py-2.5",
-            item.isAdminReply ? "bg-[#eaf0fd]" : "bg-[#f4f6fb]"
+          {item.authorAvatarUrl ? (
+            <div className="relative size-[36px] overflow-hidden rounded-full bg-[#f4f6fb]">
+              <Image
+                src={item.authorAvatarUrl}
+                alt={item.authorName}
+                fill
+                unoptimized
+                className="object-cover"
+              />
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "flex size-[36px] items-center justify-center rounded-full text-[12px] font-extrabold",
+                item.isAdminReply
+                  ? "bg-[#071a52] text-white"
+                  : "bg-[#eaf0fd] text-[#0a47c2]"
+              )}
+            >
+              {getInitials(item.authorName)}
+            </div>
           )}
-        >
-          <p className="text-[12px] font-bold text-[#111111]">
-            {item.authorName}
-          </p>
-          <p className="mt-1 text-[12px] leading-[1.55] text-[#333a46]">
-            {item.body}
-          </p>
-        </div>
+        </button>
 
-        <div className="mt-1.5 flex items-center gap-5 pl-3 text-[11px] font-bold">
-          <button
-            type="button"
-            onClick={() => void handleToggleLike(item)}
+        <div className="min-w-0 flex-1">
+          <div
             className={cn(
-              "native-press cursor-pointer transition-colors",
-              item.isLiked ? "text-[#ff7a00]" : "text-[#5b6472]"
+              "rounded-[18px] px-3.5 py-2.5",
+              item.isAdminReply ? "bg-[#eaf0fd]" : "bg-[#f4f6fb]"
             )}
           >
-            {item.isLiked ? "Liked" : "Like"}
-            {item.likesCount > 0 ? ` · ${item.likesCount}` : ""}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleReplyTap(item)}
-            className="native-press cursor-pointer text-[#5b6472] hover:text-[#0a47c2]"
-          >
-            Reply
-          </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!canMessage}
+                onClick={() => {
+                  if (!canMessage) return;
+                  triggerHaptic(6);
+                  setSelectedProfile(item);
+                }}
+                className={cn(
+                  "truncate text-[12px] font-bold text-[#111111]",
+                  canMessage && "cursor-pointer hover:text-[#0a47c2] hover:underline"
+                )}
+              >
+                {item.authorName}
+              </button>
+              {item.isAdminReply && (
+                <span className="rounded-full bg-[#071a52] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                  Admin
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-[12px] leading-[1.55] text-[#333a46]">
+              {item.body}
+            </p>
+          </div>
+
+          <div className="mt-1.5 flex items-center gap-5 pl-3 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => void handleToggleLike(item)}
+              className={cn(
+                "native-press cursor-pointer transition-colors",
+                item.isLiked ? "text-[#ff7a00]" : "text-[#5b6472]"
+              )}
+            >
+              {item.isLiked ? "Liked" : "Like"}
+              {item.likesCount > 0 ? ` · ${item.likesCount}` : ""}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleReplyTap(item)}
+              className="native-press cursor-pointer text-[#5b6472] hover:text-[#0a47c2]"
+            >
+              Reply
+            </button>
+            {canMessage && (
+              <button
+                type="button"
+                onClick={() => void handleStartDirectChat(item)}
+                className="native-press inline-flex cursor-pointer items-center gap-1 text-[#0a47c2]"
+              >
+                <MessageCircle className="size-3" />
+                Chat
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // 66 Comment sent confirmation screen
   if (showSentScreen) {
@@ -403,6 +498,67 @@ export default function NewsCommentsPage() {
             </button>
           </div>
         </form>
+
+        {/* Commenter Quick Chat Sheet */}
+        <AnimatePresence>
+          {selectedProfile && (
+            <motion.div
+              key="commenter-sheet"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedProfile(null)}
+              className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3"
+            >
+              <motion.div
+                initial={{ y: 40, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: 40, opacity: 0 }}
+                transition={SPRING_SNAPPY}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-[406px] rounded-[24px] bg-white p-5 shadow-2xl"
+                style={{
+                  marginBottom: "calc(env(safe-area-inset-bottom, 0px) + 6px)",
+                }}
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-[#071a52] text-[15px] font-extrabold text-white">
+                    {getInitials(selectedProfile.authorName)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[16px] font-extrabold text-[#071a52]">
+                      {selectedProfile.authorName}
+                    </p>
+                    <p className="truncate text-[12px] text-[#5b6472]">
+                      {selectedProfile.authorDepartment ?? "SANTP Member"}
+                      {selectedProfile.isAdminReply ? " · Admin" : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close"
+                    onClick={() => setSelectedProfile(null)}
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-[#f4f6fb] text-[#5b6472]"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={startingDm}
+                  onClick={() => void handleStartDirectChat(selectedProfile)}
+                  className="native-press mt-5 flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-[16px] bg-[#0a47c2] text-[15px] font-bold text-white disabled:opacity-60"
+                >
+                  <MessageCircle className="size-4" />
+                  {startingDm
+                    ? "Opening chat…"
+                    : `Message ${selectedProfile.authorName.split(/\s+/)[0]}`}
+                </button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {toast && (

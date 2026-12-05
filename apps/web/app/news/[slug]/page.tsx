@@ -15,6 +15,8 @@ import { triggerHaptic } from "@/components/navigation/page-top-bar";
 import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   ApiError,
+  type ChatPersonItem,
+  chatsApi,
   formatRelativeTime,
   newsApi,
   type NewsCategory,
@@ -30,21 +32,15 @@ const CATEGORY_LABEL: Record<NewsCategory, string> = {
   christian: "CHRISTIAN MESSAGES",
 };
 
-const SHARE_PEOPLE = [
-  { name: "Ada", slug: "tutor-ada", avatar: "/assets/learn/tutor-ada.png" },
-  { name: "Kelechi", slug: "kelechi", avatar: "/assets/learn/avatar-3.png" },
-  { name: "Mmesoma", slug: "mmesoma", avatar: "/assets/learn/avatar-mmesoma.png" },
-  { name: "Ifeanyi", slug: "ifeanyi", avatar: "/assets/learn/avatar-1.png" },
-];
-
 export default function NewsDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
   const { isPhaseEnabled } = usePhase();
-  const phase5Live = isPhaseEnabled(5);
+  const phase6Live = isPhaseEnabled(6);
   const slug = params?.slug ?? "";
 
   const [post, setPost] = useState<NewsPostDetail | null>(null);
+  const [sharePeople, setSharePeople] = useState<ChatPersonItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [liking, setLiking] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -160,6 +156,46 @@ export default function NewsDetailPage() {
       }
     } finally {
       setLiking(false);
+    }
+  };
+
+  // Load real registered members when Share sheet opens
+  useEffect(() => {
+    if (!shareOpen || !phase6Live) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await chatsApi.listPeople();
+        if (active) setSharePeople(res.people.slice(0, 8));
+      } catch {
+        // Unauthenticated or unavailable — device share & copy link still work
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [shareOpen, phase6Live]);
+
+  const handleShareToPerson = async (person: ChatPersonItem) => {
+    if (!post) return;
+    triggerHaptic(8);
+    setShareOpen(false);
+    try {
+      const res = await chatsApi.openDirectChat(person.id);
+      setCached(`chat:meta:${res.conversation.slug}`, res.conversation);
+      const shareUrl =
+        typeof window !== "undefined" ? window.location.href : "";
+      const prefill = `Check out "${post.title}" ${shareUrl}`.trim();
+      router.push(
+        `/chats/${res.conversation.slug}?prefill=${encodeURIComponent(prefill)}`
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        showToast("Log in to share directly in Chats.");
+        router.push("/login");
+      } else {
+        showToast(`Could not open chat with ${person.fullName}.`);
+      }
     }
   };
 
@@ -428,47 +464,31 @@ export default function NewsDetailPage() {
                   Send to
                 </h2>
 
-                {/* Quick Member Avatars */}
-                <div className="mt-4 grid grid-cols-4 gap-3">
-                  {SHARE_PEOPLE.map((person) => (
-                    <button
-                      key={person.name}
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic(6);
-                        setShareOpen(false);
-                        if (phase5Live) {
-                          const shareUrl =
-                            typeof window !== "undefined"
-                              ? window.location.href
-                              : "";
-                          const prefill = `Check out "${post.title}" ${shareUrl}`.trim();
-                          router.push(
-                            `/chats/${person.slug}?prefill=${encodeURIComponent(prefill)}`
-                          );
-                        } else {
-                          showToast(
-                            `Direct sharing to ${person.name} opens in Phase 5 (Chats).`
-                          );
-                        }
-                      }}
-                      className="native-press flex cursor-pointer flex-col items-center"
-                    >
-                      <div className="relative size-[60px] overflow-hidden rounded-full bg-[#f4f6fb]">
-                        <Image
-                          src={person.avatar}
-                          alt={person.name}
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
-                      </div>
-                      <span className="mt-2 truncate text-[11px] font-bold text-[#111111]">
-                        {person.name}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                {/* Real Registered Members */}
+                {sharePeople.length > 0 && (
+                  <div className="mt-4 flex items-start gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {sharePeople.map((person) => {
+                      const firstName =
+                        person.fullName.trim().split(/\s+/)[0] ||
+                        person.fullName;
+                      return (
+                        <button
+                          key={person.id}
+                          type="button"
+                          onClick={() => void handleShareToPerson(person)}
+                          className="native-press flex w-[64px] shrink-0 cursor-pointer flex-col items-center"
+                        >
+                          <div className="flex size-[58px] items-center justify-center rounded-full bg-[#071a52] text-[14px] font-extrabold text-white">
+                            {person.initials}
+                          </div>
+                          <span className="mt-2 w-full truncate text-center text-[11px] font-bold text-[#111111]">
+                            {firstName}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Action Rows */}
                 <div className="mt-6 space-y-2.5">
