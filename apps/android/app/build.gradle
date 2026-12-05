@@ -27,11 +27,11 @@ def twaManifest = [
     name: 'SANTP EdTech Academy', // The application name.
     launcherName: 'SANTP', // The name shown on the Android Launcher.
     themeColor: '#071A52', // The color used for the status bar.
-    themeColorDark: '#081024', // The color used for the dark status bar.
+    themeColorDark: '#18191C', // The color used for the dark status bar.
     navigationColor: '#FFFFFF', // The color used for the navigation bar.
-    navigationColorDark: '#0D1529', // The color used for the dark navbar.
+    navigationColorDark: '#18191C', // The color used for the dark navbar.
     navigationDividerColor: '#E6E9F0', // The navbar divider color.
-    navigationDividerColorDark: '#223154', // The dark navbar divider color.
+    navigationDividerColorDark: '#32353C', // The dark navbar divider color.
     backgroundColor: '#071A52', // The color used for the splash screen background.
     enableNotifications: true, // Set to true to enable notification delegation.
     // Every shortcut must include the following fields:
