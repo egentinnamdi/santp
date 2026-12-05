@@ -140,7 +140,7 @@ export default function NotificationsPage() {
 
   return (
     <PhaseGate minPhase={2} title="Notifications Paused">
-      <MobileShell surface="white" fixedLayout bleedTop bleedBottom>
+      <MobileShell surface="white" fixedLayout bleedTop bleedBottom enableSwipeBack swipeBackHref="/home">
         <PageTopBar
           title="Notifications"
           backHref="/home"

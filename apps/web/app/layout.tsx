@@ -3,6 +3,7 @@ import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 
 import "./globals.css";
 import { MotionProvider } from "@/components/motion/primitives";
+import { NativeAddons } from "@/components/native/native-addons";
 import { PhaseProvider } from "@/components/providers/phase-provider";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -84,6 +85,7 @@ export default function RootLayout({
         <ThemeProvider defaultTheme="light" enableSystem={false}>
           <MotionProvider>
             <PhaseProvider>
+              <NativeAddons />
               <PwaProvider>{children}</PwaProvider>
             </PhaseProvider>
           </MotionProvider>

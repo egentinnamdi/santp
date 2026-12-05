@@ -1,122 +1,77 @@
-const CACHE_NAME = "santp-pwa-v2";
+const STATIC_CACHE = "santp-static-v3";
+const ASSET_CACHE = "santp-assets-v3";
 const OFFLINE_URL = "/offline";
-
-const PRECACHE_ASSETS = [
-  OFFLINE_URL,
+const PRECACHE_URLS = [
+  "/",
+  "/onboarding",
+  "/login",
+  "/offline",
+  "/manifest.webmanifest",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
-  "/icons/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting())
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS))
   );
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_NAME)
-            .map((key) => caches.delete(key))
-        )
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== STATIC_CACHE && key !== ASSET_CACHE)
+          .map((key) => caches.delete(key))
       )
-      .then(() => self.clients.claim())
+    )
   );
+  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // Only handle same-origin requests; never intercept API calls or Next HMR
+  // Never cache authenticated API traffic in SW
+  if (url.pathname.startsWith("/api/")) return;
+
+  // Stale-while-revalidate for local images, SVGs, icons & static Next chunks -> 0ms asset load
   if (
-    url.origin !== self.location.origin ||
-    url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/_next/webpack-hmr")
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/_next/static/")
   ) {
-    return;
-  }
-
-  // Navigation requests: network-first with offline fallback
-  if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cachedOffline = await caches.match(OFFLINE_URL);
-        return (
-          cachedOffline ||
-          new Response("You are offline.", {
-            status: 503,
-            headers: { "Content-Type": "text/plain" },
-          })
-        );
-      })
-    );
-    return;
-  }
-
-  // Static icon assets: cache-first
-  if (url.pathname.startsWith("/icons/")) {
-    event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request).then((response) => {
-            if (response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      caches.open(ASSET_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        const networkPromise = fetch(request)
+          .then((response) => {
+            if (response && response.ok) {
+              cache.put(request, response.clone());
             }
             return response;
           })
-      )
+          .catch(() => cached);
+
+        return cached || networkPromise;
+      })
+    );
+    return;
+  }
+
+  // Navigation requests: network first with offline fallback
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const cached = await caches.match(request);
+        return cached || (await caches.match(OFFLINE_URL));
+      })
     );
   }
-});
-
-self.addEventListener("push", (event) => {
-  if (!event.data) return;
-
-  const data = event.data.json();
-  const options = {
-    body: data.body ?? "",
-    icon: data.icon || "/icons/icon-192x192.png",
-    badge: "/icons/icon-192x192.png",
-    vibrate: [100, 50, 100],
-    data: {
-      url: data.url || "/",
-      dateOfArrival: Date.now(),
-    },
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title || "Santp", options)
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const targetUrl = event.notification.data?.url || "/";
-
-  event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((windowClients) => {
-        for (const client of windowClients) {
-          if (client.url.includes(targetUrl) && "focus" in client) {
-            return client.focus();
-          }
-        }
-        return self.clients.openWindow(targetUrl);
-      })
-  );
 });

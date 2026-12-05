@@ -72,6 +72,7 @@ function SearchContent() {
   const searchParams = useSearchParams();
   const { isPhaseEnabled } = usePhase();
   const phase3Live = isPhaseEnabled(3);
+  const phase4Live = isPhaseEnabled(4);
   const initialQuery = searchParams.get("q") ?? "";
   const rawType = searchParams.get("type");
   const initialScope: SearchScope =
@@ -128,7 +129,7 @@ function SearchContent() {
 
   return (
     <PhaseGate minPhase={2} title="Search Paused">
-      <MobileShell surface="white" fixedLayout bleedTop bleedBottom>
+      <MobileShell surface="white" fixedLayout bleedTop bleedBottom enableSwipeBack swipeBackHref="/home">
         <PageTopBar title="Search" backHref="/home" bordered />
 
         <div className="native-scroll pwa-safe-bottom min-h-0 flex-1 px-6 pb-8 pt-4">
@@ -277,7 +278,13 @@ function SearchContent() {
             return (
               <StaggerItem key={`${item.kind}-${item.id}`}>
                 {item.kind === "training" && phase3Live ? (
-                  <Link href={`/learn/courses/${item.slug}`}>{cardContent}</Link>
+                  <Link href={`/learn/courses/${item.slug}`} prefetch>
+                    {cardContent}
+                  </Link>
+                ) : item.kind === "news" && phase4Live ? (
+                  <Link href={`/news/${item.slug}`} prefetch>
+                    {cardContent}
+                  </Link>
                 ) : (
                   cardContent
                 )}

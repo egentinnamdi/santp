@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   adminApi,
+  type AdminPostCounts,
   ApiError,
   ApprovalStatus,
   authApi,
@@ -12,6 +13,8 @@ import {
   AdminUserCounts,
   formatRelativeTime,
   MEMBER_TYPE_META,
+  type NewsPostDetail,
+  type PostModerationStatus,
 } from "@/lib/api";
 import { usePhase } from "@/components/providers/phase-provider";
 
@@ -76,6 +79,22 @@ export default function TempAdminDashboardPage() {
   const [authState, setAuthState] = useState<
     "loading" | "unauthenticated" | "forbidden" | "authorized"
   >("loading");
+
+  const [adminSection, setAdminSection] = useState<"members" | "posts">(
+    "members"
+  );
+  const [postFilter, setPostFilter] = useState<PostModerationStatus | "all">(
+    "pending"
+  );
+  const [posts, setPosts] = useState<NewsPostDetail[]>([]);
+  const [postCounts, setPostCounts] = useState<AdminPostCounts>({
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    total: 0,
+  });
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [mutatingPostId, setMutatingPostId] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<FilterStatus>("pending");
   const [searchInput, setSearchInput] = useState("");
@@ -179,6 +198,59 @@ export default function TempAdminDashboardPage() {
       active = false;
     };
   }, [authState, filter, debouncedQuery, fetchUsers]);
+
+  const fetchPosts = useCallback(
+    async (statusFilter: PostModerationStatus | "all") => {
+      setPostsLoading(true);
+      try {
+        const res = await adminApi.listPosts(statusFilter);
+        setPosts(res.posts);
+        setPostCounts(res.counts);
+      } catch (err) {
+        showToast(
+          "error",
+          err instanceof ApiError
+            ? err.message
+            : "Could not load submitted posts."
+        );
+      } finally {
+        setPostsLoading(false);
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (authState !== "authorized") return;
+    let active = true;
+    (async () => {
+      if (!active) return;
+      await fetchPosts(postFilter);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [authState, postFilter, fetchPosts]);
+
+  async function handlePostStatusChange(
+    post: NewsPostDetail,
+    nextStatus: PostModerationStatus
+  ) {
+    if (mutatingPostId) return;
+    setMutatingPostId(post.id);
+    try {
+      const res = await adminApi.updatePostStatus(post.id, nextStatus);
+      showToast("success", res.message);
+      await fetchPosts(postFilter);
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof ApiError ? err.message : "Failed to update post status."
+      );
+    } finally {
+      setMutatingPostId(null);
+    }
+  }
 
   async function handlePhaseSwitch(targetPhase: number) {
     if (switchingPhase !== null || targetPhase === activePhase) return;
@@ -444,7 +516,7 @@ export default function TempAdminDashboardPage() {
             )}
           </div>
 
-          <div className="mt-3.5 grid gap-2.5 sm:grid-cols-3">
+          <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {phases.map((item) => {
               const isCurrent = item.phase === activePhase;
               const isEnabled = item.phase <= activePhase;
@@ -508,6 +580,174 @@ export default function TempAdminDashboardPage() {
           </div>
         </section>
 
+        {/* Section Switcher: Member Approvals vs Post Moderation */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAdminSection("members")}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${
+              adminSection === "members"
+                ? "bg-[#071a52] text-white"
+                : "border border-[#dce4f0] bg-white text-[#4b566b] hover:bg-[#eef2f9]"
+            }`}
+          >
+            <span>Member Approvals</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                adminSection === "members"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#fff4e6] text-[#b85a00]"
+              }`}
+            >
+              {counts.pending}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminSection("posts")}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${
+              adminSection === "posts"
+                ? "bg-[#071a52] text-white"
+                : "border border-[#dce4f0] bg-white text-[#4b566b] hover:bg-[#eef2f9]"
+            }`}
+          >
+            <span>News Post Moderation</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                adminSection === "posts"
+                  ? "bg-white/20 text-white"
+                  : "bg-[#fff4e6] text-[#b85a00]"
+              }`}
+            >
+              {postCounts.pending}
+            </span>
+          </button>
+        </div>
+
+        {adminSection === "posts" ? (
+          <section aria-label="News post moderation" className="space-y-4 pb-8">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {FILTER_TABS.map((tab) => {
+                const active = postFilter === tab.key;
+                const tabCount =
+                  tab.key === "all" ? postCounts.total : postCounts[tab.key];
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setPostFilter(tab.key)}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[#071a52] text-white"
+                        : "bg-white text-[#4b566b] border border-[#dce4f0] hover:bg-[#eef2f9]"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-[#eef2f8] text-[#5b6472]"
+                      }`}
+                    >
+                      {tabCount}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {postsLoading && posts.length === 0 ? (
+              <div className="space-y-3">
+                {[0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="h-28 animate-pulse rounded-2xl border border-[#e6ecf5] bg-white"
+                  />
+                ))}
+              </div>
+            ) : posts.length === 0 ? (
+              <div className="rounded-2xl border border-[#e6ecf5] bg-white px-6 py-10 text-center">
+                <h2 className="text-base font-bold text-[#071a52]">
+                  {postFilter === "pending"
+                    ? "No posts awaiting review"
+                    : `No ${postFilter} posts`}
+                </h2>
+                <p className="mt-1 text-sm text-[#5b6472]">
+                  Member-submitted News posts appear here before going live.
+                </p>
+              </div>
+            ) : (
+              posts.map((post) => {
+                const statusMeta = STATUS_BADGE[post.status];
+                const isBusy = mutatingPostId === post.id;
+                return (
+                  <article
+                    key={post.id}
+                    className="rounded-2xl border border-[#e6ecf5] bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(7,26,82,0.04)]"
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-[#e8f0ff] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#0a47c2]">
+                            {post.category}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.bg} ${statusMeta.text}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`}
+                            />
+                            {statusMeta.label}
+                          </span>
+                        </div>
+                        <h3 className="mt-2 text-[15px] font-bold text-[#071a52]">
+                          {post.title}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-[#4b566b] line-clamp-3">
+                          {post.body}
+                        </p>
+                        <p className="mt-2 text-[11px] text-[#7c879b]">
+                          By {post.authorLabel} ·{" "}
+                          {formatRelativeTime(post.createdAt)}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                        {post.status !== "approved" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handlePostStatusChange(post, "approved")
+                            }
+                            className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#0a47c2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#083ba3] disabled:opacity-50"
+                          >
+                            {isBusy ? "Updating…" : "Approve & Publish"}
+                          </button>
+                        )}
+                        {post.status !== "rejected" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void handlePostStatusChange(post, "rejected")
+                            }
+                            className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-[#f5c2c0] bg-[#fff5f5] px-3.5 py-2 text-xs font-semibold text-[#b42318] hover:bg-[#fdecec] disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </section>
+        ) : (
+        <>
         {/* Summary KPI Cards */}
         <section
           aria-label="Member approval counts"
@@ -841,6 +1081,8 @@ export default function TempAdminDashboardPage() {
             })
           )}
         </section>
+        </>
+        )}
       </main>
 
       {/* Toast Notification */}

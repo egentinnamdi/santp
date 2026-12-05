@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { SPRING_SNAPPY } from "@/components/motion/primitives";
 import { triggerHaptic } from "@/components/navigation/page-top-bar";
 import { usePhase } from "@/components/providers/phase-provider";
@@ -46,9 +47,10 @@ const TABS: Array<{
   {
     key: "news",
     label: "News",
+    href: "/news",
     minPhase: 4,
     phaseLabel: "Phase 4",
-    activeIcon: "/assets/home/tab-news.svg",
+    activeIcon: "/assets/news/tab-news-active.svg",
     inactiveIcon: "/assets/home/tab-news.svg",
   },
   {
@@ -72,6 +74,7 @@ export function BottomTabBar({
   onUpcomingTab,
   onProfileTap,
 }: BottomTabBarProps) {
+  const router = useRouter();
   const { isPhaseEnabled } = usePhase();
 
   return (
@@ -125,6 +128,7 @@ export function BottomTabBar({
                 key={tab.key}
                 href={tab.href}
                 prefetch
+                onPointerDown={() => router.prefetch(tab.href!)}
                 onClick={() => triggerHaptic(6)}
                 className="native-press block"
               >
