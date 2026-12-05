@@ -13,6 +13,8 @@ import {
   STANDARD_EASE,
 } from "@/components/motion/primitives";
 import { BottomTabBar } from "@/components/navigation/bottom-tab-bar";
+import { triggerHaptic } from "@/components/navigation/page-top-bar";
+import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   ApiError,
   authApi,
@@ -104,6 +106,8 @@ function getInitials(name: string): string {
 
 export default function HomePage() {
   const router = useRouter();
+  const { isPhaseEnabled } = usePhase();
+  const phase3Live = isPhaseEnabled(3);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [guest, setGuest] = useState(false);
   const [feed, setFeed] = useState<HomeFeedData | null>(null);
@@ -228,78 +232,93 @@ export default function HomePage() {
         };
 
   return (
-    <MobileShell surface="white" bleedTop bleedBottom className="relative">
-      {/* Scrollable Home Content */}
-      <div className="flex-1 pb-10">
-        {/* Deep Navy Rounded Header */}
-        <header className="pwa-safe-top rounded-b-[28px] bg-[#071a52] px-6 pb-6">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setAccountSheetOpen(true)}
-              className="flex cursor-pointer items-center gap-3 text-left"
-            >
-              <div className="flex size-[48px] shrink-0 items-center justify-center rounded-full border-2 border-white/20 bg-[#19307a] text-[15px] font-extrabold text-white">
-                {user ? getInitials(user.fullName) : "SA"}
-              </div>
-              <div>
-                <p className="text-[13px] font-medium leading-tight text-[#b9c6ea]">
-                  {getGreeting()}
-                </p>
-                <p className="mt-0.5 text-[18px] font-bold leading-tight text-white">
+    <PhaseGate minPhase={2} title="Home Dashboard Paused">
+    <MobileShell surface="white" fixedLayout bleedTop bleedBottom className="relative">
+      {/* Fixed Top Navigation Bar */}
+      <header className="native-chrome pwa-safe-top z-30 shrink-0 bg-[#071a52] px-6 pb-3.5">
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic(6);
+              setAccountSheetOpen(true);
+            }}
+            className="native-press flex cursor-pointer items-center gap-3 text-left"
+          >
+            <div className="flex size-[44px] shrink-0 items-center justify-center rounded-full border-2 border-white/20 bg-[#19307a] text-[14px] font-extrabold text-white">
+              {user ? getInitials(user.fullName) : "SA"}
+            </div>
+            <div>
+              <p className="text-[12px] font-medium leading-tight text-[#b9c6ea]">
+                {getGreeting()}
+              </p>
+              <div className="mt-0.5 flex items-center gap-2">
+                <p className="text-[17px] font-bold leading-tight text-white">
                   {loading ? "..." : firstName}
                 </p>
+                {user?.role === "admin" && (
+                  <Link
+                    href="/admin"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerHaptic(6);
+                    }}
+                    className="inline-flex h-[20px] items-center gap-1 rounded-full bg-[#ff7a00] px-2 text-[10px] font-extrabold text-[#111111]"
+                  >
+                    <ShieldCheck className="size-3" />
+                    Admin
+                  </Link>
+                )}
               </div>
-            </button>
+            </div>
+          </button>
 
-            <Link
-              href="/notifications"
-              aria-label="Notifications"
-              className="relative flex size-[48px] shrink-0 items-center justify-center rounded-full bg-[#19307a] transition-transform active:scale-95"
-            >
-              <Image
-                src="/assets/home/bell.svg"
-                alt=""
-                width={20}
-                height={20}
-                unoptimized
-                className="size-[20px]"
-              />
-              {(feed?.unreadNotifications ?? 0) > 0 && (
-                <span className="absolute right-[10px] top-[11px] size-[9px] rounded-full bg-[#ff7a00] ring-2 ring-[#19307a]" />
-              )}
-            </Link>
-          </div>
+          <Link
+            href="/notifications"
+            aria-label="Notifications"
+            onClick={() => triggerHaptic(6)}
+            className="native-press relative flex size-[44px] shrink-0 items-center justify-center rounded-full bg-[#19307a]"
+          >
+            <Image
+              src="/assets/home/bell.svg"
+              alt=""
+              width={20}
+              height={20}
+              unoptimized
+              className="size-[20px]"
+            />
+            {(feed?.unreadNotifications ?? 0) > 0 && (
+              <span className="absolute right-[9px] top-[9px] size-[9px] rounded-full bg-[#ff7a00] ring-2 ring-[#19307a]" />
+            )}
+          </Link>
+        </div>
+      </header>
 
-          {/* Member Tag + Admin Quick Access */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* Smooth Native Scroll Viewport */}
+      <div className="native-scroll min-h-0 flex-1 pb-8">
+        {/* Seamless Navy Search Shelf */}
+        <div className="rounded-b-[28px] bg-[#071a52] px-6 pb-5 pt-1">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setAccountSheetOpen(true)}
+              onClick={() => {
+                triggerHaptic(6);
+                setAccountSheetOpen(true);
+              }}
               className={cn(
-                "inline-flex h-[26px] cursor-pointer items-center rounded-full px-3 text-[12px] font-bold",
+                "native-press inline-flex h-[26px] cursor-pointer items-center rounded-full px-3 text-[12px] font-bold",
                 badge.pillBg,
                 badge.pillText
               )}
             >
               {badge.label}
             </button>
-
-            {user?.role === "admin" && (
-              <Link
-                href="/admin"
-                className="inline-flex h-[26px] items-center gap-1 rounded-full bg-[#ff7a00] px-3 text-[11px] font-extrabold text-[#111111] transition-transform active:scale-95"
-              >
-                <ShieldCheck className="size-3.5" />
-                Admin
-              </Link>
-            )}
           </div>
 
-          {/* Search Bar Trigger */}
           <Link
             href="/search"
-            className="mt-5 flex h-[52px] w-full items-center gap-3 rounded-[16px] bg-white px-4 transition-transform active:scale-[0.99]"
+            onClick={() => triggerHaptic(6)}
+            className="native-press mt-4 flex h-[50px] w-full items-center gap-3 rounded-[16px] bg-white px-4"
           >
             <Image
               src="/assets/home/search.svg"
@@ -313,7 +332,7 @@ export default function HomePage() {
               Search trainings, news, people
             </span>
           </Link>
-        </header>
+        </div>
 
         <div className="space-y-6 px-6 pt-5">
           {/* Important Message Banner */}
@@ -352,7 +371,7 @@ export default function HomePage() {
                 Next training
               </h2>
               <Link
-                href="/search?type=trainings"
+                href={phase3Live ? "/learn" : "/search?type=trainings"}
                 className="text-[13px] font-bold text-[#0a47c2]"
               >
                 See all
@@ -360,7 +379,18 @@ export default function HomePage() {
             </div>
 
             {feed?.featuredTraining ? (
-              <div className="relative mt-3.5 overflow-hidden rounded-[24px] bg-[#0a47c2] p-5 text-white shadow-[0_12px_28px_rgba(10,71,194,0.22)]">
+              <div
+                onClick={() => {
+                  if (phase3Live && feed.featuredTraining) {
+                    triggerHaptic(6);
+                    router.push(`/learn/courses/${feed.featuredTraining.slug}`);
+                  }
+                }}
+                className={cn(
+                  "relative mt-3.5 overflow-hidden rounded-[24px] bg-[#0a47c2] p-5 text-white shadow-[0_12px_28px_rgba(10,71,194,0.22)]",
+                  phase3Live && "native-press cursor-pointer"
+                )}
+              >
                 {/* Decorative Orange Ring */}
                 <div
                   aria-hidden="true"
@@ -388,7 +418,15 @@ export default function HomePage() {
                     whileTap={{ scale: 0.95 }}
                     transition={SPRING_SNAPPY}
                     disabled={joining}
-                    onClick={() => void handleJoinTraining()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerHaptic(8);
+                      if (phase3Live && feed.featuredTraining?.isJoined) {
+                        router.push(`/learn/courses/${feed.featuredTraining.slug}`);
+                        return;
+                      }
+                      void handleJoinTraining();
+                    }}
                     className={cn(
                       "inline-flex h-[36px] shrink-0 cursor-pointer items-center justify-center rounded-full px-4 text-[12px] font-bold",
                       feed.featuredTraining.isJoined
@@ -399,7 +437,9 @@ export default function HomePage() {
                     {joining
                       ? "..."
                       : feed.featuredTraining.isJoined
-                        ? "Joined ✓"
+                        ? phase3Live
+                          ? "Open →"
+                          : "Joined ✓"
                         : "Join"}
                   </motion.button>
                 </div>
@@ -439,9 +479,13 @@ export default function HomePage() {
                   </div>
                 );
 
-                if ("href" in item && item.href) {
+                if (item.key === "learn") {
                   return (
-                    <Link key={item.key} href={item.href}>
+                    <Link
+                      key={item.key}
+                      href={phase3Live ? "/learn" : "/search?type=trainings"}
+                      onClick={() => triggerHaptic(6)}
+                    >
                       {tile}
                     </Link>
                   );
@@ -613,7 +657,7 @@ export default function HomePage() {
         )}
       </AnimatePresence>
 
-      {/* Shared Bottom Tab Bar */}
+      {/* Shared Fixed Bottom Tab Bar */}
       <BottomTabBar
         activeTab="home"
         onUpcomingTab={(label, phase) =>
@@ -622,5 +666,6 @@ export default function HomePage() {
         onProfileTap={() => setAccountSheetOpen(true)}
       />
     </MobileShell>
+    </PhaseGate>
   );
 }
