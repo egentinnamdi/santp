@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../middlewares/error.middleware.js";
 import { NotificationModel } from "../models/notification.model.js";
+import { MAX_IMPLEMENTED_PHASE, SystemModel } from "../models/system.model.js";
 import {
   type ApprovalStatus,
   toPublicUser,
@@ -93,6 +94,44 @@ export const AdminController = {
               ? `${updated.full_name} has been rejected.`
               : `${updated.full_name} moved back to pending.`,
         user: toPublicUser(updated),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async updateActivePhase(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Authentication required", 401);
+      }
+
+      if (SystemModel.getEnvOverride() !== null) {
+        throw new AppError(
+          "Active phase is currently locked by FORCE_ACTIVE_PHASE environment variable.",
+          409
+        );
+      }
+
+      const { phase } = req.body as { phase: number };
+      if (phase < 1 || phase > MAX_IMPLEMENTED_PHASE) {
+        throw new AppError(
+          `Phase must be between 1 and ${MAX_IMPLEMENTED_PHASE}.`,
+          400
+        );
+      }
+
+      await SystemModel.setActivePhase(phase, req.user.id);
+      const state = await SystemModel.getPhaseState();
+
+      res.status(200).json({
+        success: true,
+        message: `Live rollout set to Phase ${state.activePhase}.`,
+        ...state,
       });
     } catch (error) {
       next(error);

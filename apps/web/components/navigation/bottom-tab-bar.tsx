@@ -4,6 +4,8 @@ import { motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
 import { SPRING_SNAPPY } from "@/components/motion/primitives";
+import { triggerHaptic } from "@/components/navigation/page-top-bar";
+import { usePhase } from "@/components/providers/phase-provider";
 import { cn } from "@/lib/utils";
 
 export type BottomTabKey = "home" | "learn" | "news" | "pay" | "profile";
@@ -18,37 +20,50 @@ const TABS: Array<{
   key: BottomTabKey;
   label: string;
   href?: string;
-  phase?: string;
-  icon: string;
+  minPhase?: number;
+  phaseLabel?: string;
+  activeIcon: string;
+  inactiveIcon: string;
 }> = [
   {
     key: "home",
     label: "Home",
     href: "/home",
-    icon: "/assets/home/tab-home-active.svg",
+    minPhase: 2,
+    phaseLabel: "Phase 2",
+    activeIcon: "/assets/home/tab-home-active.svg",
+    inactiveIcon: "/assets/learn/tab-home-inactive.svg",
   },
   {
     key: "learn",
     label: "Learn",
-    phase: "Phase 3",
-    icon: "/assets/home/tab-learn.svg",
+    href: "/learn",
+    minPhase: 3,
+    phaseLabel: "Phase 3",
+    activeIcon: "/assets/learn/tab-learn-active.svg",
+    inactiveIcon: "/assets/home/tab-learn.svg",
   },
   {
     key: "news",
     label: "News",
-    phase: "Phase 4",
-    icon: "/assets/home/tab-news.svg",
+    minPhase: 4,
+    phaseLabel: "Phase 4",
+    activeIcon: "/assets/home/tab-news.svg",
+    inactiveIcon: "/assets/home/tab-news.svg",
   },
   {
     key: "pay",
     label: "Pay",
-    phase: "Phase 6",
-    icon: "/assets/home/tab-pay.svg",
+    minPhase: 6,
+    phaseLabel: "Phase 6",
+    activeIcon: "/assets/home/tab-pay.svg",
+    inactiveIcon: "/assets/home/tab-pay.svg",
   },
   {
     key: "profile",
     label: "Profile",
-    icon: "/assets/home/tab-profile.svg",
+    activeIcon: "/assets/home/tab-profile.svg",
+    inactiveIcon: "/assets/home/tab-profile.svg",
   },
 ];
 
@@ -57,20 +72,25 @@ export function BottomTabBar({
   onUpcomingTab,
   onProfileTap,
 }: BottomTabBarProps) {
+  const { isPhaseEnabled } = usePhase();
+
   return (
     <nav
       aria-label="Primary navigation"
-      className="sticky bottom-0 z-30 w-full border-t border-[#e6e9f0] bg-white/95 backdrop-blur-md"
+      className="native-chrome z-30 w-full shrink-0 border-t border-[#e6e9f0] bg-white/95 backdrop-blur-md"
       style={{
-        paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)",
+        paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 10px)",
       }}
     >
       <div className="grid grid-cols-5 px-2">
         {TABS.map((tab) => {
           const isActive = tab.key === activeTab;
+          const isLive =
+            tab.href !== undefined &&
+            (tab.minPhase === undefined || isPhaseEnabled(tab.minPhase));
 
           const content = (
-            <div className="relative flex flex-col items-center pt-3.5 pb-1">
+            <div className="relative flex flex-col items-center pt-3 pb-1">
               {isActive && (
                 <motion.span
                   layoutId="santp-tab-indicator"
@@ -79,7 +99,7 @@ export function BottomTabBar({
                 />
               )}
               <Image
-                src={tab.icon}
+                src={isActive ? tab.activeIcon : tab.inactiveIcon}
                 alt=""
                 width={22}
                 height={22}
@@ -99,12 +119,14 @@ export function BottomTabBar({
             </div>
           );
 
-          if (tab.href) {
+          if (isLive && tab.href) {
             return (
               <Link
                 key={tab.key}
                 href={tab.href}
-                className="block transition-transform active:scale-95"
+                prefetch
+                onClick={() => triggerHaptic(6)}
+                className="native-press block"
               >
                 {content}
               </Link>
@@ -116,13 +138,14 @@ export function BottomTabBar({
               key={tab.key}
               type="button"
               onClick={() => {
+                triggerHaptic(6);
                 if (tab.key === "profile" && onProfileTap) {
                   onProfileTap();
-                } else if (onUpcomingTab && tab.phase) {
-                  onUpcomingTab(tab.label, tab.phase);
+                } else if (onUpcomingTab && tab.phaseLabel) {
+                  onUpcomingTab(tab.label, tab.phaseLabel);
                 }
               }}
-              className="block w-full cursor-pointer transition-transform active:scale-95"
+              className="native-press block w-full cursor-pointer"
             >
               {content}
             </button>

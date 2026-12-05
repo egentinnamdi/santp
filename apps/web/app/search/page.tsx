@@ -2,15 +2,17 @@
 
 import { X } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
-import { BackButton, HomeButton } from "@/components/auth/nav-buttons";
 import {
   FadeUp,
   StaggerItem,
   StaggerList,
 } from "@/components/motion/primitives";
+import { PageTopBar } from "@/components/navigation/page-top-bar";
+import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   formatRelativeTime,
   searchApi,
@@ -68,6 +70,8 @@ function getInitials(name: string): string {
 
 function SearchContent() {
   const searchParams = useSearchParams();
+  const { isPhaseEnabled } = usePhase();
+  const phase3Live = isPhaseEnabled(3);
   const initialQuery = searchParams.get("q") ?? "";
   const rawType = searchParams.get("type");
   const initialScope: SearchScope =
@@ -123,14 +127,12 @@ function SearchContent() {
   };
 
   return (
-    <MobileShell surface="white" className="px-6 pb-8 pt-4">
-      <header className="flex items-center justify-between">
-        <BackButton href="/home" />
-        <h1 className="text-[16px] font-bold text-[#111111]">Search</h1>
-        <HomeButton href="/home" />
-      </header>
+    <PhaseGate minPhase={2} title="Search Paused">
+      <MobileShell surface="white" fixedLayout bleedTop bleedBottom>
+        <PageTopBar title="Search" backHref="/home" bordered />
 
-      <form onSubmit={handleSubmit} className="mt-6">
+        <div className="native-scroll pwa-safe-bottom min-h-0 flex-1 px-6 pb-8 pt-4">
+          <form onSubmit={handleSubmit}>
         <label
           htmlFor="santp-search"
           className="block text-[12px] font-semibold text-[#111111]"
@@ -249,28 +251,36 @@ function SearchContent() {
                 ? `News · ${formatRelativeTime(item.publishedAt)}`
                 : item.subtitle;
 
+            const cardContent = (
+              <div className="native-press flex h-[76px] w-full items-center gap-3 rounded-[18px] bg-[#f4f6fb] p-2.5">
+                <div className="relative size-[56px] shrink-0 overflow-hidden rounded-[14px] bg-white">
+                  {item.thumbnailUrl && (
+                    <Image
+                      src={item.thumbnailUrl}
+                      alt={item.title}
+                      fill
+                      className="object-cover"
+                    />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-bold text-[#111111]">
+                    {item.title}
+                  </p>
+                  <p className="mt-1 truncate text-[11px] text-[#5b6472]">
+                    {subtitle}
+                  </p>
+                </div>
+              </div>
+            );
+
             return (
               <StaggerItem key={`${item.kind}-${item.id}`}>
-                <div className="flex h-[76px] w-full items-center gap-3 rounded-[18px] bg-[#f4f6fb] p-2.5">
-                  <div className="relative size-[56px] shrink-0 overflow-hidden rounded-[14px] bg-white">
-                    {item.thumbnailUrl && (
-                      <Image
-                        src={item.thumbnailUrl}
-                        alt={item.title}
-                        fill
-                        className="object-cover"
-                      />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-bold text-[#111111]">
-                      {item.title}
-                    </p>
-                    <p className="mt-1 truncate text-[11px] text-[#5b6472]">
-                      {subtitle}
-                    </p>
-                  </div>
-                </div>
+                {item.kind === "training" && phase3Live ? (
+                  <Link href={`/learn/courses/${item.slug}`}>{cardContent}</Link>
+                ) : (
+                  cardContent
+                )}
               </StaggerItem>
             );
           })}
@@ -305,7 +315,9 @@ function SearchContent() {
           ))}
         </div>
       </FadeUp>
-    </MobileShell>
+        </div>
+      </MobileShell>
+    </PhaseGate>
   );
 }
 

@@ -3,6 +3,7 @@ import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 
 import "./globals.css";
 import { MotionProvider } from "@/components/motion/primitives";
+import { PhaseProvider } from "@/components/providers/phase-provider";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
@@ -82,7 +83,9 @@ export default function RootLayout({
       <body className="min-h-dvh overflow-x-hidden bg-[#f4f6fb] text-[#111111]">
         <ThemeProvider defaultTheme="light" enableSystem={false}>
           <MotionProvider>
-            <PwaProvider>{children}</PwaProvider>
+            <PhaseProvider>
+              <PwaProvider>{children}</PwaProvider>
+            </PhaseProvider>
           </MotionProvider>
         </ThemeProvider>
       </body>

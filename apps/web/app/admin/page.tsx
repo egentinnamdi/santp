@@ -13,6 +13,7 @@ import {
   formatRelativeTime,
   MEMBER_TYPE_META,
 } from "@/lib/api";
+import { usePhase } from "@/components/providers/phase-provider";
 
 type FilterStatus = ApprovalStatus | "all";
 
@@ -63,6 +64,14 @@ function formatDate(iso: string): string {
 }
 
 export default function TempAdminDashboardPage() {
+  const {
+    activePhase,
+    envLocked,
+    phases,
+    refreshPhase,
+    setLocalPhaseState,
+  } = usePhase();
+  const [switchingPhase, setSwitchingPhase] = useState<number | null>(null);
   const [me, setMe] = useState<AuthUser | null>(null);
   const [authState, setAuthState] = useState<
     "loading" | "unauthenticated" | "forbidden" | "authorized"
@@ -170,6 +179,36 @@ export default function TempAdminDashboardPage() {
       active = false;
     };
   }, [authState, filter, debouncedQuery, fetchUsers]);
+
+  async function handlePhaseSwitch(targetPhase: number) {
+    if (switchingPhase !== null || targetPhase === activePhase) return;
+    setSwitchingPhase(targetPhase);
+    try {
+      const res = await adminApi.setActivePhase(targetPhase);
+      setLocalPhaseState({
+        activePhase: res.activePhase,
+        maxImplementedPhase: res.maxImplementedPhase,
+        envLocked: res.envLocked,
+        phases: res.phases,
+      });
+      showToast(
+        "success",
+        `Live rollout switched to Phase ${res.activePhase} (${
+          targetPhase < activePhase ? "rolled back" : "rolled forward"
+        }).`
+      );
+    } catch (err) {
+      showToast(
+        "error",
+        err instanceof ApiError
+          ? err.message
+          : "Could not switch active phase."
+      );
+      await refreshPhase();
+    } finally {
+      setSwitchingPhase(null);
+    }
+  }
 
   async function handleStatusChange(
     targetUser: AuthUser,
@@ -372,13 +411,102 @@ export default function TempAdminDashboardPage() {
           </div>
           <div className="text-xs leading-relaxed text-[#7c3d00]">
             <span className="font-semibold">Temporary Admin Console:</span>{" "}
-            Built so you can approve or reject incoming member signups right
-            away. Approving a user automatically unlocks their account, posts an
-            in-app confirmation notification, and sends a Zoho approval email.
-            This UI will be replaced once the designer ships the standard Admin
-            Dashboard screens.
+            Built so you can approve or reject incoming member signups and
+            switch live rollout phases right away. This UI will be replaced once
+            the designer ships the standard Admin Dashboard screens.
           </div>
         </div>
+
+        {/* Live Phase Rollout (Rollback / Roll-Forward) */}
+        <section
+          aria-label="Live phase rollout control"
+          className="rounded-2xl border border-[#dce4f0] bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(7,26,82,0.04)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-[#071a52]">
+                  Live Phase Rollout
+                </h2>
+                <span className="rounded-full bg-[#e8f0ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0a47c2]">
+                  Active: Phase {activePhase}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-[#5b6472]">
+                Instantly roll back or roll forward which phases are live in
+                production without redeploying or losing data.
+              </p>
+            </div>
+            {envLocked && (
+              <span className="rounded-full bg-[#fff4e6] px-2.5 py-1 text-[11px] font-semibold text-[#b85a00]">
+                Locked by FORCE_ACTIVE_PHASE env
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3.5 grid gap-2.5 sm:grid-cols-3">
+            {phases.map((item) => {
+              const isCurrent = item.phase === activePhase;
+              const isEnabled = item.phase <= activePhase;
+              const isBusy = switchingPhase === item.phase;
+
+              return (
+                <div
+                  key={item.phase}
+                  className={`flex flex-col justify-between rounded-xl border p-3.5 transition-all ${
+                    isCurrent
+                      ? "border-[#0a47c2] bg-[#f4f8ff] ring-1 ring-[#0a47c2]/25"
+                      : isEnabled
+                        ? "border-[#e6ecf5] bg-white"
+                        : "border-[#eceff5] bg-[#fafbfe] opacity-80"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#071a52]">
+                        Phase {item.phase} · {item.title}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          isEnabled
+                            ? "bg-[#e7f7ec] text-[#176e36]"
+                            : "bg-[#f1f3f7] text-[#6b7485]"
+                        }`}
+                      >
+                        {isEnabled ? "LIVE" : "OFFLINE"}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-[#5b6472]">
+                      {item.summary}
+                    </p>
+                    <p className="mt-2 font-mono text-[10px] text-[#7c879b]">
+                      Git tag: {item.gitTag}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isCurrent || envLocked || switchingPhase !== null}
+                    onClick={() => void handlePhaseSwitch(item.phase)}
+                    className={`mt-3 w-full rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      isCurrent
+                        ? "bg-[#071a52] text-white cursor-default"
+                        : "border border-[#cfd9eb] bg-white text-[#0a47c2] hover:bg-[#eaf0fd] disabled:opacity-50"
+                    }`}
+                  >
+                    {isBusy
+                      ? "Switching…"
+                      : isCurrent
+                        ? "Current Live Phase"
+                        : item.phase < activePhase
+                          ? `Roll back to Phase ${item.phase}`
+                          : `Roll forward to Phase ${item.phase}`}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
         {/* Summary KPI Cards */}
         <section

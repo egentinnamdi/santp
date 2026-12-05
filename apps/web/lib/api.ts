@@ -322,6 +322,108 @@ export interface AdminUserCounts {
   total: number;
 }
 
+export interface PhaseInfo {
+  phase: number;
+  title: string;
+  summary: string;
+  gitTag: string;
+  routes: string[];
+  enabled: boolean;
+}
+
+export interface PhaseState {
+  activePhase: number;
+  maxImplementedPhase: number;
+  envLocked: boolean;
+  phases: PhaseInfo[];
+}
+
+export type CourseCategory = "free" | "upcoming" | "certificate";
+export type GroupType = "study" | "training" | "tutorial";
+
+export interface LearnCourseSummary {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  category: CourseCategory;
+  level: string;
+  metaLabel: string;
+  badgeLabel: string;
+  scheduleLabel: string;
+  lessonsCount: number;
+  actualLessonsCount: number;
+  completedLessonsCount: number;
+  progressPercent: number;
+  isFree: boolean;
+  isJoined: boolean;
+  seatsCount: number | null;
+  thumbnailUrl: string;
+  heroImageUrl: string;
+  instructorName: string;
+  instructorRole: string;
+  instructorAvatarUrl: string;
+}
+
+export interface LearnLessonItem {
+  id: string;
+  lessonOrder: number;
+  title: string;
+  durationMinutes: number;
+  content: string;
+  takeaway: string | null;
+  isCompleted: boolean;
+  isUnlocked: boolean;
+}
+
+export interface LearnCourseDetail extends LearnCourseSummary {
+  lessons: LearnLessonItem[];
+}
+
+export interface StudyGroupItem {
+  id: string;
+  slug: string;
+  name: string;
+  groupType: GroupType;
+  maxMembers: number;
+  memberCount: number;
+  meetingSchedule: string;
+  nextMeetingLabel: string;
+  topic: string;
+  accentColor: string;
+  isMember: boolean;
+}
+
+export interface StudyGroupFileItem {
+  id: string;
+  title: string;
+  fileType: string;
+  fileSizeLabel: string;
+  sharedByName: string;
+  sharedByAvatarUrl: string | null;
+  createdAt: string;
+}
+
+export interface StudyGroupDetail extends StudyGroupItem {
+  files: StudyGroupFileItem[];
+}
+
+export interface TutorRequestItem {
+  id: string;
+  tutorName: string;
+  courseTitle: string;
+  preferredTime: string;
+  helpTopic: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface LearnHubData {
+  courses: LearnCourseSummary[];
+  groups: StudyGroupItem[];
+  tutorRequestsCount: number;
+}
+
 export const homeApi = {
   getFeed() {
     return apiRequest<{ success: true; data: HomeFeedData }>("/home", {
@@ -414,6 +516,135 @@ export const adminApi = {
         body: JSON.stringify({ status }),
       }
     );
+  },
+
+  setActivePhase(phase: number) {
+    return apiRequest<({ success: true; message: string } & PhaseState)>(
+      "/admin/phase",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ phase }),
+      }
+    );
+  },
+};
+
+export const systemApi = {
+  getPhaseState() {
+    return apiRequest<{ success: true } & PhaseState>("/system/phase", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+};
+
+export const learnApi = {
+  getHub() {
+    return apiRequest<{ success: true; data: LearnHubData }>("/learn/hub", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  getCourse(slug: string) {
+    return apiRequest<{ success: true; course: LearnCourseDetail }>(
+      `/learn/courses/${encodeURIComponent(slug)}`,
+      {
+        method: "GET",
+        cache: "no-store",
+      }
+    );
+  },
+
+  joinCourse(slug: string) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      course: LearnCourseDetail;
+    }>(`/learn/courses/${encodeURIComponent(slug)}/join`, {
+      method: "POST",
+    });
+  },
+
+  completeLesson(slug: string, lessonOrder: number) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      courseTitle: string;
+      lessonTitle: string;
+      completedCount: number;
+      totalLessons: number;
+      progressPercent: number;
+      nextLessonOrder: number | null;
+      courseCompleted: boolean;
+    }>(
+      `/learn/courses/${encodeURIComponent(slug)}/lessons/${lessonOrder}/complete`,
+      {
+        method: "POST",
+      }
+    );
+  },
+
+  getGroup(slug: string) {
+    return apiRequest<{ success: true; group: StudyGroupDetail }>(
+      `/learn/groups/${encodeURIComponent(slug)}`,
+      {
+        method: "GET",
+        cache: "no-store",
+      }
+    );
+  },
+
+  createGroup(data: {
+    name: string;
+    groupType: GroupType;
+    meetingDay: string;
+    topic: string;
+  }) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      group: StudyGroupDetail;
+    }>("/learn/groups", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  joinGroup(slug: string) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      group: StudyGroupDetail;
+    }>(`/learn/groups/${encodeURIComponent(slug)}/join`, {
+      method: "POST",
+    });
+  },
+
+  leaveGroup(slug: string) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      group: StudyGroupDetail;
+    }>(`/learn/groups/${encodeURIComponent(slug)}/leave`, {
+      method: "DELETE",
+    });
+  },
+
+  createTutorRequest(data: {
+    tutorName?: string;
+    courseTitle: string;
+    preferredTime: string;
+    helpTopic: string;
+  }) {
+    return apiRequest<{
+      success: true;
+      message: string;
+      request: TutorRequestItem;
+    }>("/learn/tutor-requests", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   },
 };
 

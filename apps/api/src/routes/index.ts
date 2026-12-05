@@ -1,16 +1,26 @@
 import { Router } from "express";
+import { requirePhase } from "../middlewares/phase.middleware.js";
 import { adminRouter } from "./admin.routes.js";
 import { authRouter } from "./auth.routes.js";
 import { healthRouter } from "./health.routes.js";
 import { homeRouter } from "./home.routes.js";
+import { learnRouter } from "./learn.routes.js";
 import { notificationRouter } from "./notification.routes.js";
 import { searchRouter } from "./search.routes.js";
+import { systemRouter } from "./system.routes.js";
 
 export const apiRouter = Router();
 
+// Always-on core routes (Phase 1 Auth, Health, System Phase state, Admin console)
 apiRouter.use("/health", healthRouter);
+apiRouter.use("/system", systemRouter);
 apiRouter.use("/auth", authRouter);
-apiRouter.use("/home", homeRouter);
-apiRouter.use("/notifications", notificationRouter);
-apiRouter.use("/search", searchRouter);
 apiRouter.use("/admin", adminRouter);
+
+// Phase 2 routes
+apiRouter.use("/home", requirePhase(2), homeRouter);
+apiRouter.use("/notifications", requirePhase(2), notificationRouter);
+apiRouter.use("/search", requirePhase(2), searchRouter);
+
+// Phase 3 routes (also guarded inside learnRouter)
+apiRouter.use("/learn", learnRouter);

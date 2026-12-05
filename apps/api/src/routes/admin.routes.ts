@@ -13,6 +13,12 @@ const updateStatusSchema = z.object({
   }),
 });
 
+const updatePhaseSchema = z.object({
+  body: z.object({
+    phase: z.number().int().min(1).max(14),
+  }),
+});
+
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
@@ -22,4 +28,9 @@ adminRouter.patch(
   "/users/:userId/status",
   validateRequest(updateStatusSchema),
   AdminController.updateUserApproval
+);
+adminRouter.patch(
+  "/phase",
+  validateRequest(updatePhaseSchema),
+  AdminController.updateActivePhase
 );
