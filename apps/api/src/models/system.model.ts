@@ -8,7 +8,7 @@ export interface PhaseDefinition {
   routes: string[];
 }
 
-export const MAX_IMPLEMENTED_PHASE = 7;
+export const MAX_IMPLEMENTED_PHASE = 8;
 
 export const PHASE_CATALOG: PhaseDefinition[] = [
   {
@@ -96,6 +96,20 @@ export const PHASE_CATALOG: PhaseDefinition[] = [
       "/payments/success/[reference]",
       "/payments/history",
       "/payments/receipt/[reference]",
+    ],
+  },
+  {
+    phase: 8,
+    title: "Profile, Settings & Help",
+    summary:
+      "Member profile with live stats & photo upload, Settings with Web Push toggle & logout, Edit profile, Change password with strength meter, and Help & direct Admin support chat",
+    gitTag: "phase-8",
+    routes: [
+      "/profile",
+      "/profile/settings",
+      "/profile/edit",
+      "/profile/password",
+      "/profile/help",
     ],
   },
 ];

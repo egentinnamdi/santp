@@ -10,6 +10,8 @@ export interface AuthUser {
   registrationNumber: string | null;
   approvalStatus: ApprovalStatus;
   role: "member" | "admin";
+  avatarUrl?: string | null;
+  pushNotificationsEnabled?: boolean;
   emailVerified: boolean;
   emailVerifiedAt: string | null;
   approvedAt: string | null;
@@ -585,6 +587,22 @@ export function formatPaymentDate(iso: string, includeYear = true): string {
   });
 }
 
+export interface ProfileStats {
+  trainingsCount: number;
+  groupsCount: number;
+  certificatesCount: number;
+}
+
+export interface MyPostSummary {
+  id: string;
+  slug: string;
+  title: string;
+  category: "academy" | "events" | "christian";
+  status: "pending" | "approved" | "rejected";
+  publishedAt: string;
+  createdAt: string;
+}
+
 export const homeApi = {
   getFeed() {
     return apiRequest<{ success: true; data: HomeFeedData }>("/home", {
@@ -1017,6 +1035,63 @@ export const paymentsApi = {
     }>(`/payments/receipts/${encodeURIComponent(reference)}`, {
       method: "GET",
       cache: "no-store",
+    });
+  },
+};
+
+export const profileApi = {
+  getOverview() {
+    return apiRequest<{
+      success: true;
+      user: AuthUser;
+      stats: ProfileStats;
+      myPosts: MyPostSummary[];
+    }>("/profile", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  updateProfile(data: {
+    fullName: string;
+    department?: string | null;
+    avatarUrl?: string | null;
+  }) {
+    return apiRequest<{
+      success: true;
+      user: AuthUser;
+    }>("/profile", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateSettings(data: { pushNotificationsEnabled: boolean }) {
+    return apiRequest<{
+      success: true;
+      user: AuthUser;
+    }>("/profile/settings", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+
+  changePassword(data: { currentPassword: string; newPassword: string }) {
+    return apiRequest<{
+      success: true;
+      message: string;
+    }>("/profile/password", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  openSupportChat() {
+    return apiRequest<
+      | { success: true; isAdminSelf: true }
+      | { success: true; isAdminSelf: false; slug: string; adminName: string }
+    >("/profile/support-chat", {
+      method: "POST",
     });
   },
 };

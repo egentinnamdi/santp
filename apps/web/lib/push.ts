@@ -79,3 +79,27 @@ export async function ensurePushSubscribed(
 
   return inFlightPushSync;
 }
+
+export async function unsubscribePushFromDevice(): Promise<void> {
+  if (
+    typeof window === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window)
+  ) {
+    return;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return;
+
+    const endpoint = subscription.endpoint;
+    await subscription.unsubscribe().catch(() => {});
+    if (endpoint) {
+      await chatsApi.unsubscribePush(endpoint).catch(() => {});
+    }
+  } catch {
+    // Ignore browser push errors
+  }
+}

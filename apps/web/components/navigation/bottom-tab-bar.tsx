@@ -65,7 +65,10 @@ const TABS: Array<{
   {
     key: "profile",
     label: "Profile",
-    activeIcon: "/assets/home/tab-profile.svg",
+    href: "/profile",
+    minPhase: 8,
+    phaseLabel: "Phase 8",
+    activeIcon: "/assets/profile/tab-profile-active.svg",
     inactiveIcon: "/assets/home/tab-profile.svg",
   },
 ];
