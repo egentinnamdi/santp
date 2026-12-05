@@ -8,20 +8,49 @@ function sleep(ms: number): Promise<void> {
 }
 
 export const ChatController = {
-  async listPeople(
+  async heartbeatPresence(
     req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> {
     try {
       if (!req.user) {
-        throw new AppError("Please sign in to view members.", 401);
+        res.status(204).end();
+        return;
+      }
+      await ChatModel.setPresence(req.user.id, true);
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async setOfflinePresence(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (req.user) {
+        await ChatModel.setPresence(req.user.id, false);
+      }
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async listAcceptedContacts(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Please sign in to view contacts.", 401);
       }
 
-      void ChatModel.touchPresence(req.user.id);
-      const q = typeof req.query.q === "string" ? req.query.q : undefined;
-      const people = await ChatModel.listPeople(req.user.id, q);
-
+      const people = await ChatModel.listAcceptedContacts(req.user.id);
       res.status(200).json({
         success: true,
         people,
@@ -41,24 +70,81 @@ export const ChatController = {
         throw new AppError("Please sign in to start a chat.", 401);
       }
 
-      const { targetUserId } = req.body as { targetUserId: string };
+      const { targetUserId, sourceCommentId } = req.body as {
+        targetUserId: string;
+        sourceCommentId?: string;
+      };
       if (targetUserId === req.user.id) {
         throw new AppError("You cannot start a direct chat with yourself.", 400);
       }
 
-      void ChatModel.touchPresence(req.user.id);
-      const conversation = await ChatModel.openOrCreateDirectConversation(
+      const result = await ChatModel.openOrInitiateFromComment(
         req.user.id,
-        targetUserId
+        targetUserId,
+        sourceCommentId
       );
 
-      if (!conversation) {
-        throw new AppError("User not found.", 404);
+      if (!result) {
+        throw new AppError(
+          "You can only start a new chat with a member from a comment they made on a news post.",
+          403
+        );
       }
 
       res.status(200).json({
         success: true,
-        conversation,
+        conversation: result.conversation,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async respondToRequest(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new AppError("Please sign in first.", 401);
+      }
+
+      const { slug } = req.params as { slug: string };
+      const { action } = req.body as { action: "accept" | "reject" };
+
+      const outcome = await ChatModel.respondToChatRequest(
+        slug,
+        req.user.id,
+        action
+      );
+      if (!outcome) {
+        throw new AppError("Chat request not found or already handled.", 404);
+      }
+
+      // Notify the user who sent the initial chat message
+      if (action === "accept") {
+        await NotificationModel.create({
+          userId: outcome.initiatorUserId,
+          type: "chat",
+          title: `${req.user.full_name} accepted your chat`,
+          body: `${req.user.full_name} accepted your message and added you to their chat list.`,
+          targetHref: `/chats/${outcome.conversation.slug}`,
+        }).catch(() => {});
+      } else {
+        await NotificationModel.create({
+          userId: outcome.initiatorUserId,
+          type: "chat",
+          title: `${req.user.full_name} declined your chat`,
+          body: `${req.user.full_name} declined your chat request.`,
+          targetHref: "/chats",
+        }).catch(() => {});
+      }
+
+      res.status(200).json({
+        success: true,
+        action,
+        conversation: outcome.conversation,
       });
     } catch (error) {
       next(error);
@@ -76,24 +162,23 @@ export const ChatController = {
           success: true,
           authenticated: false,
           conversations: [],
-          people: [],
+          activeNow: [],
         });
         return;
       }
 
-      void ChatModel.touchPresence(req.user.id);
       const q = typeof req.query.q === "string" ? req.query.q : undefined;
 
-      const [conversations, people] = await Promise.all([
+      const [conversations, activeNow] = await Promise.all([
         ChatModel.listConversations(req.user.id, q),
-        ChatModel.listPeople(req.user.id, q),
+        ChatModel.listActiveContacts(req.user.id),
       ]);
 
       res.status(200).json({
         success: true,
         authenticated: true,
         conversations,
-        people,
+        activeNow,
       });
     } catch (error) {
       next(error);
@@ -110,7 +195,6 @@ export const ChatController = {
         throw new AppError("Please sign in to view this conversation.", 401);
       }
 
-      void ChatModel.touchPresence(req.user.id);
       const { slug } = req.params as { slug: string };
       const data = await ChatModel.getThread(slug, req.user.id);
       if (!data) {
@@ -136,7 +220,6 @@ export const ChatController = {
         throw new AppError("Please sign in to send messages.", 401);
       }
 
-      void ChatModel.touchPresence(req.user.id);
       const { slug } = req.params as { slug: string };
       const { body, attachmentLabel } = req.body as {
         body: string;
@@ -159,9 +242,12 @@ export const ChatController = {
         await NotificationModel.create({
           userId: sent.peerUserId,
           type: "chat",
-          title: `New message from ${req.user.full_name}`,
+          title:
+            sent.dmStatus === "pending"
+              ? `Chat request from ${req.user.full_name}`
+              : `New message from ${req.user.full_name}`,
           body: sent.message.body.slice(0, 120),
-          targetHref: `/chats/${sent.conversationSlug}`,
+          targetHref: "/chats",
         }).catch(() => {});
       }
 
@@ -170,15 +256,18 @@ export const ChatController = {
         message: sent.message,
       });
     } catch (error) {
+      const statusCode =
+        typeof (error as { statusCode?: unknown })?.statusCode === "number"
+          ? (error as { statusCode: number }).statusCode
+          : undefined;
+      if (statusCode && error instanceof Error) {
+        next(new AppError(error.message, statusCode));
+        return;
+      }
       next(error);
     }
   },
 
-  /**
-   * Real-Time Server-Sent Events stream for a single chat thread.
-   * Streams new messages within <1s and closes cleanly after ~24s so Vercel
-   * functions stay well under timeouts while browser EventSource auto-reconnects.
-   */
   async streamThread(
     req: Request,
     res: Response,
@@ -202,6 +291,8 @@ export const ChatController = {
         typeof req.query.after === "string" && req.query.after.trim()
           ? req.query.after.trim()
           : new Date().toISOString();
+      let lastDmStatus = conversation.dmStatus;
+      let lastPeerOnline = conversation.peerUser?.isOnline ?? false;
 
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -219,17 +310,32 @@ export const ChatController = {
       const maxWindowMs = 24_000;
 
       while (!closed && Date.now() - startedAt < maxWindowMs) {
-        const fresh = await ChatModel.getMessagesAfter(
-          conversation.id,
-          cursor,
-          req.user.id
-        );
+        const [fresh, latestConv] = await Promise.all([
+          ChatModel.getMessagesAfter(conversation.id, cursor, req.user.id),
+          ChatModel.resolveAccessibleConversation(slug, req.user.id),
+        ]);
 
         if (fresh.length > 0 && !closed) {
           cursor = fresh[fresh.length - 1].createdAt;
           await ChatModel.markRead(conversation.id, req.user.id);
-          res.write(`event: messages\ndata: ${JSON.stringify({ messages: fresh, cursor })}\n\n`);
-        } else if (!closed) {
+          res.write(
+            `event: messages\ndata: ${JSON.stringify({ messages: fresh, cursor })}\n\n`
+          );
+        }
+
+        const peerOnlineNow = latestConv?.peerUser?.isOnline ?? false;
+        if (
+          latestConv &&
+          (latestConv.dmStatus !== lastDmStatus ||
+            peerOnlineNow !== lastPeerOnline) &&
+          !closed
+        ) {
+          lastDmStatus = latestConv.dmStatus;
+          lastPeerOnline = peerOnlineNow;
+          res.write(
+            `event: meta\ndata: ${JSON.stringify({ conversation: latestConv })}\n\n`
+          );
+        } else if (fresh.length === 0 && !closed) {
           res.write(`: ping\n\n`);
         }
 
@@ -249,10 +355,6 @@ export const ChatController = {
     }
   },
 
-  /**
-   * Real-Time Server-Sent Events stream for the user's Chats inbox.
-   * Pushes live updates whenever any conversation receives a new message or unread change.
-   */
   async streamInbox(
     req: Request,
     res: Response,
@@ -280,25 +382,31 @@ export const ChatController = {
       const maxWindowMs = 24_000;
 
       while (!closed && Date.now() - startedAt < maxWindowMs) {
-        const [conversations, people] = await Promise.all([
+        const [conversations, activeNow] = await Promise.all([
           ChatModel.listConversations(req.user.id),
-          ChatModel.listPeople(req.user.id),
+          ChatModel.listActiveContacts(req.user.id),
         ]);
 
-        const fingerprint = conversations
-          .map((c) => `${c.id}:${c.lastMessageAt}:${c.unreadCount}`)
-          .join("|");
+        const fingerprint =
+          conversations
+            .map(
+              (c) =>
+                `${c.id}:${c.dmStatus}:${c.lastMessageAt}:${c.unreadCount}:${c.peerUser?.isOnline ? 1 : 0}`
+            )
+            .join("|") +
+          "#" +
+          activeNow.map((p) => p.id).join(",");
 
         if (fingerprint !== lastFingerprint && !closed) {
           lastFingerprint = fingerprint;
           res.write(
-            `event: inbox\ndata: ${JSON.stringify({ conversations, people })}\n\n`
+            `event: inbox\ndata: ${JSON.stringify({ conversations, activeNow })}\n\n`
           );
         } else if (!closed) {
           res.write(`: ping\n\n`);
         }
 
-        await sleep(1200);
+        await sleep(1100);
       }
 
       if (!closed) {

@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { MobileShell } from "@/components/auth/mobile-shell";
 import {
@@ -11,20 +11,14 @@ import {
   StaggerItem,
   StaggerList,
 } from "@/components/motion/primitives";
-import {
-  PageTopBar,
-  triggerHaptic,
-} from "@/components/navigation/page-top-bar";
+import { PageTopBar } from "@/components/navigation/page-top-bar";
 import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
-  ApiError,
-  chatsApi,
   formatRelativeTime,
   searchApi,
   type SearchResultItem,
   type SearchScope,
 } from "@/lib/api";
-import { setCached } from "@/lib/client-cache";
 import { cn } from "@/lib/utils";
 
 const RECENT_STORAGE_KEY = "santp_recent_searches";
@@ -75,13 +69,10 @@ function getInitials(name: string): string {
 }
 
 function SearchContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { isPhaseEnabled } = usePhase();
   const phase3Live = isPhaseEnabled(3);
   const phase4Live = isPhaseEnabled(4);
-  const phase6Live = isPhaseEnabled(6);
-  const [openingPersonId, setOpeningPersonId] = useState<string | null>(null);
   const initialQuery = searchParams.get("q") ?? "";
   const rawType = searchParams.get("type");
   const initialScope: SearchScope =
@@ -232,34 +223,9 @@ function SearchContent() {
         <StaggerList className="mt-3 space-y-3">
           {results.map((item) => {
             if (item.kind === "person") {
-              const handlePersonTap = async () => {
-                if (!phase6Live || openingPersonId) return;
-                triggerHaptic(8);
-                setOpeningPersonId(item.id);
-                try {
-                  const res = await chatsApi.openDirectChat(item.id);
-                  setCached(
-                    `chat:meta:${res.conversation.slug}`,
-                    res.conversation
-                  );
-                  router.push(`/chats/${res.conversation.slug}`);
-                } catch (err) {
-                  if (err instanceof ApiError && err.status === 401) {
-                    router.push("/login");
-                  }
-                } finally {
-                  setOpeningPersonId(null);
-                }
-              };
-
               return (
                 <StaggerItem key={`person-${item.id}`}>
-                  <button
-                    type="button"
-                    disabled={!phase6Live || openingPersonId === item.id}
-                    onClick={() => void handlePersonTap()}
-                    className="native-press flex h-[72px] w-full cursor-pointer items-center justify-between rounded-[18px] border border-[#e6e9f0] bg-white px-3.5 text-left disabled:opacity-70"
-                  >
+                  <div className="flex h-[72px] w-full items-center justify-between rounded-[18px] border border-[#e6e9f0] bg-white px-3.5">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-[#eaf0fd] text-[13px] font-extrabold text-[#0a47c2]">
                         {getInitials(item.fullName)}
@@ -273,14 +239,10 @@ function SearchContent() {
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 pl-2 text-[12px] font-bold text-[#0a47c2]">
-                      {openingPersonId === item.id
-                        ? "…"
-                        : phase6Live
-                          ? "Chat ›"
-                          : "›"}
+                    <span className="pl-2 text-[22px] leading-none text-[#5b6472]">
+                      ›
                     </span>
-                  </button>
+                  </div>
                 </StaggerItem>
               );
             }

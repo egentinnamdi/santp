@@ -177,26 +177,15 @@ export default function NewsDetailPage() {
   }, [shareOpen, phase6Live]);
 
   const handleShareToPerson = async (person: ChatPersonItem) => {
-    if (!post) return;
+    if (!post || !person.conversationSlug) return;
     triggerHaptic(8);
     setShareOpen(false);
-    try {
-      const res = await chatsApi.openDirectChat(person.id);
-      setCached(`chat:meta:${res.conversation.slug}`, res.conversation);
-      const shareUrl =
-        typeof window !== "undefined" ? window.location.href : "";
-      const prefill = `Check out "${post.title}" ${shareUrl}`.trim();
-      router.push(
-        `/chats/${res.conversation.slug}?prefill=${encodeURIComponent(prefill)}`
-      );
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        showToast("Log in to share directly in Chats.");
-        router.push("/login");
-      } else {
-        showToast(`Could not open chat with ${person.fullName}.`);
-      }
-    }
+    const shareUrl =
+      typeof window !== "undefined" ? window.location.href : "";
+    const prefill = `Check out "${post.title}" ${shareUrl}`.trim();
+    router.push(
+      `/chats/${person.conversationSlug}?prefill=${encodeURIComponent(prefill)}`
+    );
   };
 
   const handleCopyLink = async () => {
