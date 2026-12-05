@@ -153,4 +153,74 @@ export const UserModel = {
     );
     return result.rows[0] ?? null;
   },
+
+  async listUsers(options: {
+    status?: ApprovalStatus | "all";
+    search?: string;
+    limit?: number;
+  }): Promise<UserRow[]> {
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (options.status && options.status !== "all") {
+      params.push(options.status);
+      conditions.push(`approval_status = $${params.length}`);
+    }
+
+    if (options.search && options.search.trim().length > 0) {
+      params.push(`%${options.search.trim()}%`);
+      const idx = params.length;
+      conditions.push(
+        `(full_name ILIKE $${idx} OR email ILIKE $${idx} OR COALESCE(department, '') ILIKE $${idx} OR COALESCE(registration_number, '') ILIKE $${idx})`
+      );
+    }
+
+    const limit = Math.min(Math.max(options.limit ?? 100, 1), 200);
+    params.push(limit);
+
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const result = await query<UserRow>(
+      `SELECT *
+       FROM users
+       ${whereClause}
+       ORDER BY
+         CASE approval_status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+         created_at DESC
+       LIMIT $${params.length}`,
+      params
+    );
+
+    return result.rows;
+  },
+
+  async countByApprovalStatus(): Promise<{
+    pending: number;
+    approved: number;
+    rejected: number;
+    total: number;
+  }> {
+    const result = await query<{
+      pending: string;
+      approved: string;
+      rejected: string;
+      total: string;
+    }>(
+      `SELECT
+        COUNT(*) FILTER (WHERE approval_status = 'pending') AS pending,
+        COUNT(*) FILTER (WHERE approval_status = 'approved') AS approved,
+        COUNT(*) FILTER (WHERE approval_status = 'rejected') AS rejected,
+        COUNT(*) AS total
+       FROM users`
+    );
+
+    const row = result.rows[0];
+    return {
+      pending: Number(row?.pending ?? 0),
+      approved: Number(row?.approved ?? 0),
+      rejected: Number(row?.rejected ?? 0),
+      total: Number(row?.total ?? 0),
+    };
+  },
 };

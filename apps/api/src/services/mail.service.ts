@@ -327,4 +327,60 @@ export const MailService = {
       }),
     });
   },
+
+  async sendAccountApprovedEmail(params: {
+    to: string;
+    fullName: string;
+    memberType: MemberType;
+  }): Promise<void> {
+    const { transporter, from } = getTransporter();
+    const firstName = params.fullName.trim().split(/\s+/)[0] || "there";
+    const memberLabel =
+      params.memberType === "within"
+        ? "Member · Within"
+        : params.memberType === "outside"
+          ? "Member · Outside"
+          : "Guest";
+    const approvedLink = `${env.APP_URL}/approved`;
+
+    const bodyHtml = `
+      <span style="display:inline-block;background-color:#e0f3e0;color:#1c6b1c;font-size:11px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;padding:6px 12px;border-radius:999px;margin-bottom:14px;">
+        Membership Confirmed
+      </span>
+      <h1 style="margin:0 0 12px 0;font-size:22px;font-weight:800;line-height:1.25;letter-spacing:-0.4px;color:#071a52;">
+        You&rsquo;re confirmed, ${escapeHtml(firstName)}!
+      </h1>
+      <p style="margin:0 0 22px 0;font-size:14px;line-height:1.6;color:#4a5568;">
+        Great news &mdash; an academy admin has confirmed your profile. Your <strong style="color:#111111;">${escapeHtml(memberLabel)}</strong> tag is now active and you have full member access to SANTP EdTech Academy.
+      </p>
+
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px 0;">
+        <tr>
+          <td align="center">
+            <a href="${escapeHtml(approvedLink)}" style="display:inline-block;background-color:#ff7a00;color:#111111;font-size:15px;font-weight:700;text-decoration:none;padding:15px 32px;border-radius:14px;">
+              Open SANTP Home
+            </a>
+          </td>
+        </tr>
+      </table>
+    `;
+
+    await transporter.sendMail({
+      from,
+      to: params.to,
+      subject: "You’re confirmed! Welcome to SANTP EdTech Academy",
+      text: [
+        `Hi ${firstName},`,
+        "",
+        `Great news — an academy admin has confirmed your profile. Your ${memberLabel} tag is now active.`,
+        "",
+        `Open SANTP Academy: ${approvedLink}`,
+      ].join("\n"),
+      html: wrapEmailLayout({
+        preheader:
+          "Your SANTP EdTech Academy membership has been confirmed by an admin.",
+        bodyHtml,
+      }),
+    });
+  },
 };
