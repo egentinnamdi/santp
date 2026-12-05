@@ -7,7 +7,15 @@ const envSchema = z.object({
     .default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
   CORS_ORIGIN: z.string().optional(),
+  APP_URL: z.string().url().optional(),
   DATABASE_URL: z.string().optional(),
+  SMTP_HOST: z.string().default("smtp.zoho.com"),
+  SMTP_PORT: z.coerce.number().int().positive().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z
+    .string()
+    .default("SANTP EdTech Academy <noreply@santpedtechacademy.com>"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -20,12 +28,20 @@ if (!parsed.success) {
   throw new Error("Invalid environment variables");
 }
 
+const isVercel = Boolean(process.env.VERCEL);
+
 export const env = {
   ...parsed.data,
   CORS_ORIGIN:
     parsed.data.CORS_ORIGIN ??
     (parsed.data.NODE_ENV === "development" ? "http://localhost:3000" : ""),
-  IS_VERCEL: Boolean(process.env.VERCEL),
+  APP_URL: (
+    parsed.data.APP_URL ??
+    (isVercel || parsed.data.NODE_ENV === "production"
+      ? "https://www.santpedtechacademy.com"
+      : "http://localhost:3000")
+  ).replace(/\/$/, ""),
+  IS_VERCEL: isVercel,
 };
 
 export function requireDatabaseUrl(): string {
@@ -34,4 +50,18 @@ export function requireDatabaseUrl(): string {
     throw new Error("DATABASE_URL environment variable is required");
   }
   return url;
+}
+
+export function getSmtpConfig() {
+  const host = process.env.SMTP_HOST || env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT || env.SMTP_PORT || 465);
+  const user = process.env.SMTP_USER || env.SMTP_USER;
+  const pass = process.env.SMTP_PASS || env.SMTP_PASS;
+  const from = process.env.SMTP_FROM || env.SMTP_FROM;
+
+  if (!user || !pass) {
+    throw new Error("SMTP_USER and SMTP_PASS environment variables are required");
+  }
+
+  return { host, port, user, pass, from };
 }

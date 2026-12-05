@@ -41,6 +41,20 @@ export default function LoginPage() {
       }
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.code === "EMAIL_NOT_VERIFIED") {
+          const pendingEmail =
+            (err.details as { email?: string } | undefined)?.email || email;
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(
+              "santp_pending_verify_email",
+              pendingEmail
+            );
+          }
+          router.push(
+            `/verify-email?email=${encodeURIComponent(pendingEmail)}`
+          );
+          return;
+        }
         setError(err.message);
       } else {
         setError("Could not log in. Please try again.");

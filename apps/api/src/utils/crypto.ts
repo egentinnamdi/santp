@@ -48,6 +48,17 @@ export function generateOpaqueToken(byteLength = 32): string {
   return crypto.randomBytes(byteLength).toString("hex");
 }
 
+export function generateSixDigitCode(): string {
+  return crypto.randomInt(100_000, 1_000_000).toString();
+}
+
 export function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export function safeCompareHashes(hashA: string, hashB: string): boolean {
+  const bufA = Buffer.from(hashA, "hex");
+  const bufB = Buffer.from(hashB, "hex");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }

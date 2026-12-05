@@ -42,6 +42,23 @@ const signupSchema = z.object({
     }),
 });
 
+const verifyEmailSchema = z.object({
+  body: z.object({
+    email: z.string().trim().email("Enter a valid email address"),
+    code: z
+      .string()
+      .trim()
+      .transform((v) => v.replace(/\s+/g, ""))
+      .refine((v) => /^\d{6}$/.test(v), "Enter the 6-digit verification code"),
+  }),
+});
+
+const resendVerificationSchema = z.object({
+  body: z.object({
+    email: z.string().trim().email("Enter a valid email address"),
+  }),
+});
+
 const loginSchema = z.object({
   body: z.object({
     email: z.string().trim().email("Enter a valid email address"),
@@ -77,6 +94,16 @@ const approvalSchema = z.object({
 export const authRouter = Router();
 
 authRouter.post("/signup", validateRequest(signupSchema), AuthController.signup);
+authRouter.post(
+  "/verify-email",
+  validateRequest(verifyEmailSchema),
+  AuthController.verifyEmail
+);
+authRouter.post(
+  "/resend-verification",
+  validateRequest(resendVerificationSchema),
+  AuthController.resendVerification
+);
 authRouter.post("/login", validateRequest(loginSchema), AuthController.login);
 authRouter.post("/logout", AuthController.logout);
 authRouter.get("/me", optionalAuth, AuthController.me);

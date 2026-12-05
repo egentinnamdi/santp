@@ -6,17 +6,20 @@ export class AppError extends Error {
   public readonly statusCode: number;
   public readonly isOperational: boolean;
   public readonly details?: unknown;
+  public readonly code?: string;
 
   constructor(
     message: string,
     statusCode = 500,
     details?: unknown,
-    isOperational = true
+    isOperational = true,
+    code?: string
   ) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = isOperational;
     this.details = details;
+    this.code = code;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
@@ -48,6 +51,7 @@ export function errorHandler(
     res.status(err.statusCode).json({
       success: false,
       message: err.message,
+      ...(err.code ? { code: err.code } : {}),
       ...(err.details !== undefined ? { details: err.details } : {}),
     });
     return;

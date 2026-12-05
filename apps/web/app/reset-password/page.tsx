@@ -115,9 +115,15 @@ function ResetPasswordForm() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2, ease: STANDARD_EASE }}
-                className="mt-4 rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
+                className="mt-4 space-y-2 rounded-[14px] bg-[#fdecec] px-4 py-3 text-[13px] font-medium text-[#b42318]"
               >
-                {error}
+                <p>{error}</p>
+                <Link
+                  href="/forgot-password"
+                  className="inline-block font-bold text-[#0a47c2] underline"
+                >
+                  Request a new reset link
+                </Link>
               </motion.div>
             )}
           </AnimatePresence>

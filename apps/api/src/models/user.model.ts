@@ -14,6 +14,7 @@ export interface UserRow {
   registration_number: string | null;
   approval_status: ApprovalStatus;
   role: UserRole;
+  email_verified_at: Date | null;
   approved_at: Date | null;
   created_at: Date;
   updated_at: Date;
@@ -28,6 +29,8 @@ export interface PublicUser {
   registrationNumber: string | null;
   approvalStatus: ApprovalStatus;
   role: UserRole;
+  emailVerified: boolean;
+  emailVerifiedAt: string | null;
   approvedAt: string | null;
   createdAt: string;
 }
@@ -42,6 +45,10 @@ export function toPublicUser(row: UserRow): PublicUser {
     registrationNumber: row.registration_number,
     approvalStatus: row.approval_status,
     role: row.role,
+    emailVerified: Boolean(row.email_verified_at),
+    emailVerifiedAt: row.email_verified_at
+      ? row.email_verified_at.toISOString()
+      : null,
     approvedAt: row.approved_at ? row.approved_at.toISOString() : null,
     createdAt: row.created_at.toISOString(),
   };
@@ -108,10 +115,24 @@ export const UserModel = {
     return result.rows[0];
   },
 
+  async markEmailVerified(userId: string): Promise<UserRow | null> {
+    const result = await query<UserRow>(
+      `UPDATE users
+       SET email_verified_at = COALESCE(email_verified_at, NOW()),
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [userId]
+    );
+    return result.rows[0] ?? null;
+  },
+
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
     await query(
       `UPDATE users
-       SET password_hash = $2, updated_at = NOW()
+       SET password_hash = $2,
+           email_verified_at = COALESCE(email_verified_at, NOW()),
+           updated_at = NOW()
        WHERE id = $1`,
       [userId, passwordHash]
     );
