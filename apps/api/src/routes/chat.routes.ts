@@ -29,6 +29,38 @@ const sendMessageSchema = z.object({
   }),
 });
 
+const editMessageSchema = z.object({
+  body: z.object({
+    body: z
+      .string()
+      .trim()
+      .min(1, "Message cannot be empty")
+      .max(1000, "Message is too long"),
+  }),
+});
+
+const typingSchema = z.object({
+  body: z.object({
+    isTyping: z.boolean(),
+  }),
+});
+
+const pushSubscribeSchema = z.object({
+  body: z.object({
+    endpoint: z.string().url("Invalid push endpoint"),
+    keys: z.object({
+      p256dh: z.string().min(1),
+      auth: z.string().min(1),
+    }),
+  }),
+});
+
+const pushUnsubscribeSchema = z.object({
+  body: z.object({
+    endpoint: z.string().url("Invalid push endpoint"),
+  }),
+});
+
 export const chatRouter = Router();
 
 chatRouter.use(requirePhase(5));
@@ -45,6 +77,26 @@ chatRouter.post(
   requirePhase(6),
   optionalAuth,
   ChatController.setOfflinePresence
+);
+chatRouter.get(
+  "/push/vapid-key",
+  requirePhase(6),
+  optionalAuth,
+  ChatController.getVapidPublicKey
+);
+chatRouter.post(
+  "/push/subscribe",
+  requirePhase(6),
+  requireAuth,
+  validateRequest(pushSubscribeSchema),
+  ChatController.subscribePush
+);
+chatRouter.post(
+  "/push/unsubscribe",
+  requirePhase(6),
+  requireAuth,
+  validateRequest(pushUnsubscribeSchema),
+  ChatController.unsubscribePush
 );
 chatRouter.get(
   "/people",
@@ -74,6 +126,13 @@ chatRouter.patch(
   validateRequest(respondRequestSchema),
   ChatController.respondToRequest
 );
+chatRouter.post(
+  "/:slug/typing",
+  requirePhase(6),
+  requireAuth,
+  validateRequest(typingSchema),
+  ChatController.setTyping
+);
 chatRouter.get(
   "/:slug/stream",
   requirePhase(6),
@@ -85,4 +144,17 @@ chatRouter.post(
   requireAuth,
   validateRequest(sendMessageSchema),
   ChatController.sendMessage
+);
+chatRouter.patch(
+  "/:slug/messages/:messageId",
+  requirePhase(6),
+  requireAuth,
+  validateRequest(editMessageSchema),
+  ChatController.editMessage
+);
+chatRouter.delete(
+  "/:slug/messages/:messageId",
+  requirePhase(6),
+  requireAuth,
+  ChatController.deleteMessage
 );

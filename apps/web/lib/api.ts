@@ -504,6 +504,13 @@ export interface ChatConversationSummary {
   unreadCount: number;
 }
 
+export type MessageTickStatus = "sent" | "delivered" | "seen";
+
+export interface TypingUserItem {
+  id: string;
+  fullName: string;
+}
+
 export interface ChatMessageItem {
   id: string;
   conversationId: string;
@@ -513,6 +520,12 @@ export interface ChatMessageItem {
   isMe: boolean;
   body: string;
   attachmentLabel: string | null;
+  status: MessageTickStatus;
+  deliveredAt: string | null;
+  seenAt: string | null;
+  editedAt: string | null;
+  deletedAt: string | null;
+  updatedAt: string;
   createdAt: string;
 }
 
@@ -791,6 +804,8 @@ export const chatsApi = {
       success: true;
       conversation: ChatConversationSummary;
       messages: ChatMessageItem[];
+      typingUsers: TypingUserItem[];
+      cursor: string;
     }>(`/chats/${encodeURIComponent(slug)}`, {
       method: "GET",
       cache: "no-store",
@@ -807,6 +822,68 @@ export const chatsApi = {
     }>(`/chats/${encodeURIComponent(slug)}/messages`, {
       method: "POST",
       body: JSON.stringify(data),
+    });
+  },
+
+  editMessage(slug: string, messageId: string, body: string) {
+    return apiRequest<{
+      success: true;
+      message: ChatMessageItem;
+    }>(
+      `/chats/${encodeURIComponent(slug)}/messages/${encodeURIComponent(messageId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ body }),
+      }
+    );
+  },
+
+  deleteMessage(slug: string, messageId: string) {
+    return apiRequest<{
+      success: true;
+      message: ChatMessageItem;
+    }>(
+      `/chats/${encodeURIComponent(slug)}/messages/${encodeURIComponent(messageId)}`,
+      {
+        method: "DELETE",
+      }
+    );
+  },
+
+  setTyping(slug: string, isTyping: boolean) {
+    return fetch(resolveApiUrl(`/chats/${encodeURIComponent(slug)}/typing`), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isTyping }),
+      keepalive: true,
+    }).catch(() => {});
+  },
+
+  getVapidPublicKey() {
+    return apiRequest<{
+      success: true;
+      publicKey: string | null;
+    }>("/chats/push/vapid-key", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+
+  subscribePush(sub: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) {
+    return apiRequest<{ success: true }>("/chats/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify(sub),
+    });
+  },
+
+  unsubscribePush(endpoint: string) {
+    return apiRequest<{ success: true }>("/chats/push/unsubscribe", {
+      method: "POST",
+      body: JSON.stringify({ endpoint }),
     });
   },
 
