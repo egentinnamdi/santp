@@ -1,0 +1,84 @@
+{
+  "packageId": "com.santpedtechacademy.app",
+  "host": "www.santpedtechacademy.com",
+  "name": "SANTP EdTech Academy",
+  "launcherName": "SANTP",
+  "display": "standalone",
+  "themeColor": "#071A52",
+  "themeColorDark": "#081024",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#0D1529",
+  "navigationDividerColor": "#E6E9F0",
+  "navigationDividerColorDark": "#223154",
+  "backgroundColor": "#071A52",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://www.santpedtechacademy.com/icons/icon-512x512.png",
+  "maskableIconUrl": "https://www.santpedtechacademy.com/icons/icon-maskable-512x512.png",
+  "monochromeIconUrl": "https://www.santpedtechacademy.com/icons/icon-192x192.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./santp-release.keystore",
+    "alias": "santp"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "Learn",
+      "shortName": "Learn",
+      "url": "https://www.santpedtechacademy.com/learn",
+      "chosenIconUrl": "https://www.santpedtechacademy.com/icons/icon-192x192.png"
+    },
+    {
+      "name": "Chats",
+      "shortName": "Chats",
+      "url": "https://www.santpedtechacademy.com/chats",
+      "chosenIconUrl": "https://www.santpedtechacademy.com/icons/icon-192x192.png"
+    },
+    {
+      "name": "News",
+      "shortName": "News",
+      "url": "https://www.santpedtechacademy.com/news",
+      "chosenIconUrl": "https://www.santpedtechacademy.com/icons/icon-192x192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://www.santpedtechacademy.com/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": false
+    },
+    "locationDelegation": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://www.santpedtechacademy.com/",
+  "minSdkVersion": 21,
+  "orientation": "portrait",
+  "fingerprints": [
+    {
+      "name": "release",
+      "value": "C1:B8:76:5D:CA:05:CC:5A:A2:EC:0D:3A:7D:86:A2:9F:EE:3E:41:BC:0C:4A:01:FD:CF:5A:D7:79:C7:7E:6F:B3"
+    }
+  ],
+  "additionalTrustedOrigins": [
+    "https://santpedtechacademy.com"
+  ],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "appVersion": "1.0.0"
+}

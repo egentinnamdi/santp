@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.santpedtechacademy.app",
+      "sha256_cert_fingerprints": [
+        "C1:B8:76:5D:CA:05:CC:5A:A2:EC:0D:3A:7D:86:A2:9F:EE:3E:41:BC:0C:4A:01:FD:CF:5A:D7:79:C7:7E:6F:B3"
+      ]
+    }
+  }
+]
