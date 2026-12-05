@@ -15,7 +15,7 @@ import {
 import { PullToRefresh } from "@/components/native/pull-to-refresh";
 import { BottomTabBar } from "@/components/navigation/bottom-tab-bar";
 import { triggerHaptic } from "@/components/navigation/page-top-bar";
-import { PhaseGate } from "@/components/providers/phase-provider";
+import { PhaseGate, usePhase } from "@/components/providers/phase-provider";
 import {
   authApi,
   type AuthUser,
@@ -48,6 +48,8 @@ const CATEGORY_META: Record<
 
 export default function NewsFeedPage() {
   const router = useRouter();
+  const { isPhaseEnabled } = usePhase();
+  const phase5Live = isPhaseEnabled(5);
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [posts, setPosts] = useState<NewsPostDetail[]>([]);
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -141,24 +143,44 @@ export default function NewsFeedPage() {
             </h1>
 
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                aria-label="Chats"
-                onClick={() => {
-                  triggerHaptic(6);
-                  showToast("Chats open in Phase 5.");
-                }}
-                className="native-press flex size-[44px] cursor-pointer items-center justify-center rounded-[22px] border border-[#e6e9f0] bg-white"
-              >
-                <Image
-                  src="/assets/news/icon-chat.svg"
-                  alt=""
-                  width={22}
-                  height={22}
-                  unoptimized
-                  className="size-[22px]"
-                />
-              </button>
+              {phase5Live ? (
+                <Link
+                  href="/chats"
+                  prefetch
+                  onPointerDown={() => router.prefetch("/chats")}
+                  onClick={() => triggerHaptic(6)}
+                  aria-label="Chats"
+                  className="native-press flex size-[44px] items-center justify-center rounded-[22px] border border-[#e6e9f0] bg-white"
+                >
+                  <Image
+                    src="/assets/news/icon-chat.svg"
+                    alt=""
+                    width={22}
+                    height={22}
+                    unoptimized
+                    className="size-[22px]"
+                  />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Chats"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    showToast("Chats open in Phase 5.");
+                  }}
+                  className="native-press flex size-[44px] cursor-pointer items-center justify-center rounded-[22px] border border-[#e6e9f0] bg-white"
+                >
+                  <Image
+                    src="/assets/news/icon-chat.svg"
+                    alt=""
+                    width={22}
+                    height={22}
+                    unoptimized
+                    className="size-[22px]"
+                  />
+                </button>
+              )}
 
               <Link
                 href="/notifications"
