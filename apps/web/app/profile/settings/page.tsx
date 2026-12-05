@@ -1,6 +1,8 @@
 "use client";
 
+import { Moon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useTheme } from "next-themes";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +24,16 @@ import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(true);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setMounted(true));
+    return () => window.cancelAnimationFrame(id);
+  }, []);
+
+  const isDarkMode = mounted && resolvedTheme === "dark";
   const [togglingPush, setTogglingPush] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -240,6 +251,44 @@ export default function SettingsPage() {
                     className={cn(
                       "block size-[24px] rounded-full bg-white shadow-sm transition-transform duration-200",
                       pushEnabled ? "translate-x-[22px]" : "translate-x-0"
+                    )}
+                  />
+                </button>
+              </div>
+
+              <div className="flex h-[68px] items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex size-[44px] shrink-0 items-center justify-center rounded-[14px] bg-[#071a52] text-white">
+                    <Moon className="size-[20px]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-bold text-[#111111]">
+                      Dark mode
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#5b6472]">
+                      Appearance
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isDarkMode}
+                  aria-label="Dark mode"
+                  onClick={() => {
+                    triggerHaptic(8);
+                    setTheme(isDarkMode ? "light" : "dark");
+                  }}
+                  className={cn(
+                    "relative inline-flex h-[30px] w-[52px] shrink-0 cursor-pointer items-center rounded-full p-[3px] transition-colors duration-200",
+                    isDarkMode ? "bg-[#2e9e2e]" : "bg-[#d5dae6]"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "block size-[24px] rounded-full bg-white shadow-sm transition-transform duration-200",
+                      isDarkMode ? "translate-x-[22px]" : "translate-x-0"
                     )}
                   />
                 </button>

@@ -61,8 +61,11 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  colorScheme: "light",
-  themeColor: "#071a52",
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#071a52" },
+    { media: "(prefers-color-scheme: dark)", color: "#081024" },
+  ],
 };
 
 export default function RootLayout({
@@ -81,8 +84,8 @@ export default function RootLayout({
         plusJakartaSans.variable
       )}
     >
-      <body className="min-h-dvh overflow-x-hidden bg-[#f4f6fb] text-[#111111]">
-        <ThemeProvider defaultTheme="light" enableSystem={false}>
+      <body className="min-h-dvh overflow-x-hidden bg-[#f4f6fb] text-[#111111] dark:bg-[#050a16] dark:text-[#f1f5f9]">
+        <ThemeProvider defaultTheme="system" enableSystem>
           <MotionProvider>
             <PhaseProvider>
               <NativeAddons />

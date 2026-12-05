@@ -742,11 +742,11 @@ function ChatThreadContent() {
         </header>
 
         {/* Scrollable Message Stream with Default Doodle Chat Background */}
-        <div className="relative flex min-h-0 flex-1 flex-col bg-[#eef2f7]">
+        <div className="santp-chat-canvas relative flex min-h-0 flex-1 flex-col bg-[#eef2f7]">
           {/* Subtle Tiled Chat Wallpaper Layer */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 opacity-[0.065]"
+            className="santp-chat-wallpaper pointer-events-none absolute inset-0 z-0 opacity-[0.065]"
             style={{
               backgroundImage: "url('/assets/chats/chat-bg-pattern.png')",
               backgroundRepeat: "repeat",

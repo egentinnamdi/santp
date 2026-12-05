@@ -39,3 +39,12 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# android / bubblewrap secrets & binary build artifacts
+*.keystore
+*.jks
+apps/android/.gradle/
+apps/android/app/build/
+apps/android/*.apk
+apps/android/*.aab
+apps/android/*.idsig
