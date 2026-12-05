@@ -1,7 +1,7 @@
 {
   "name": "@santp/api",
   "version": "0.0.1",
-  "type": "module",
+  "type": "commonjs",
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",

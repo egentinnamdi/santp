@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function OfflinePage() {
   return (
-    <main className="pt-safe pb-safe flex min-h-dvh flex-col items-center justify-center px-6 text-center">
+    <main className="pwa-safe-y pl-safe pr-safe flex min-h-dvh flex-col items-center justify-center px-6 text-center">
       <div className="w-full max-w-sm space-y-4">
         <h1 className="text-xl font-semibold tracking-tight">
           You&apos;re offline

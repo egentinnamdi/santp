@@ -5,6 +5,9 @@ const localApiOrigin =
   process.env.API_LOCAL_URL || "http://localhost:4000";
 
 const nextConfig: NextConfig = {
+  images: {
+    unoptimized: true,
+  },
   async rewrites() {
     // On Vercel (and `vercel dev`), root `vercel.json` routes `/api/v1/(.*)`
     // directly to the `api` service. Keep this rewrite only for local `npm run dev`.
