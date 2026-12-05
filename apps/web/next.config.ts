@@ -1,14 +1,21 @@
 import type { NextConfig } from "next";
 
-const apiInternalUrl =
-  process.env.API_INTERNAL_URL || "http://localhost:4000";
+const isVercel = Boolean(process.env.VERCEL);
+const localApiOrigin =
+  process.env.API_LOCAL_URL || "http://localhost:4000";
 
 const nextConfig: NextConfig = {
   async rewrites() {
+    // On Vercel (and `vercel dev`), root `vercel.json` routes `/api/v1/(.*)`
+    // directly to the `api` service. Keep this rewrite only for local `npm run dev`.
+    if (isVercel) {
+      return [];
+    }
+
     return [
       {
         source: "/api/v1/:path*",
-        destination: `${apiInternalUrl}/api/v1/:path*`,
+        destination: `${localApiOrigin}/api/v1/:path*`,
       },
     ];
   },

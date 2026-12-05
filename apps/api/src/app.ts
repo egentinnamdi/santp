@@ -12,6 +12,8 @@ import { apiRouter } from "./routes/index.js";
 export function createApp() {
   const app = express();
 
+  app.set("trust proxy", 1);
+
   const allowedOrigins = env.CORS_ORIGIN.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
@@ -19,7 +21,12 @@ export function createApp() {
   app.use(helmet());
   app.use(
     cors({
-      origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+      origin:
+        allowedOrigins.length === 0
+          ? false
+          : allowedOrigins.length === 1
+            ? allowedOrigins[0]
+            : allowedOrigins,
       credentials: true,
     })
   );
@@ -42,3 +49,6 @@ export function createApp() {
 
   return app;
 }
+
+const app = createApp();
+export default app;

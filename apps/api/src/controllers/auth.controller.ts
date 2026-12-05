@@ -15,10 +15,14 @@ import {
   verifyPassword,
 } from "../utils/crypto.js";
 
+function isSecureCookie(): boolean {
+  return env.NODE_ENV === "production" || env.IS_VERCEL;
+}
+
 function setSessionCookie(res: Response, rawToken: string): void {
   res.cookie(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
-    secure: env.NODE_ENV === "production",
+    secure: isSecureCookie(),
     sameSite: "lax",
     maxAge: SESSION_TTL_MS,
     path: "/",
@@ -28,7 +32,7 @@ function setSessionCookie(res: Response, rawToken: string): void {
 function clearSessionCookie(res: Response): void {
   res.clearCookie(SESSION_COOKIE_NAME, {
     httpOnly: true,
-    secure: env.NODE_ENV === "production",
+    secure: isSecureCookie(),
     sameSite: "lax",
     path: "/",
   });

@@ -1,29 +1,36 @@
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
-import { env } from "./env.js";
+import { requireDatabaseUrl } from "./env.js";
 
-export const pool = new Pool({
-  connectionString: env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: true,
-  },
-  max: 10,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
-});
+let poolInstance: Pool | null = null;
 
-pool.on("error", (err) => {
-  console.error("Unexpected PostgreSQL idle client error:", err);
-});
+export function getPool(): Pool {
+  if (!poolInstance) {
+    poolInstance = new Pool({
+      connectionString: requireDatabaseUrl(),
+      ssl: {
+        rejectUnauthorized: true,
+      },
+      max: 10,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 10_000,
+    });
+
+    poolInstance.on("error", (err) => {
+      console.error("Unexpected PostgreSQL idle client error:", err);
+    });
+  }
+  return poolInstance;
+}
 
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,
   params?: unknown[]
 ): Promise<QueryResult<T>> {
-  return pool.query<T>(text, params);
+  return getPool().query<T>(text, params);
 }
 
 export async function testDatabaseConnection(): Promise<void> {
-  const client = await pool.connect();
+  const client = await getPool().connect();
   try {
     await client.query("SELECT 1");
   } finally {
@@ -32,5 +39,8 @@ export async function testDatabaseConnection(): Promise<void> {
 }
 
 export async function closeDatabasePool(): Promise<void> {
-  await pool.end();
+  if (poolInstance) {
+    await poolInstance.end();
+    poolInstance = null;
+  }
 }
