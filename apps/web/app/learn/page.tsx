@@ -128,7 +128,7 @@ export default function LearningHubPage() {
               aria-label="Innovation showcase"
               onClick={() => {
                 triggerHaptic(6);
-                showToast("Innovation showcase opens in Phase 8.");
+                showToast("Innovation showcase is coming soon.");
               }}
               className="native-press mt-0.5 flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[22px] bg-[#fff1e3]"
             >
@@ -449,9 +449,7 @@ export default function LearningHubPage() {
         {/* Fixed Bottom Tab Bar */}
         <BottomTabBar
           activeTab="learn"
-          onUpcomingTab={(label, phase) =>
-            showToast(`${label} is coming in ${phase}.`)
-          }
+          onUpcomingTab={(label) => showToast(`${label} is coming soon.`)}
           onProfileTap={() => setAccountSheetOpen(true)}
         />
       </MobileShell>

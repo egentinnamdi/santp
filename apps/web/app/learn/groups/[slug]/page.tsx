@@ -90,7 +90,7 @@ export default function GroupDetailPage() {
       if (phase5Live) {
         router.push(`/chats/${group.slug}`);
       } else {
-        showToast("Group chat opens in Phase 5 (Chats).");
+        showToast("Group chat is coming soon.");
       }
       return;
     }
