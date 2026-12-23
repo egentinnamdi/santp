@@ -133,15 +133,13 @@ export function PhaseGate({
       <MobileShell surface="white" fixedLayout bleedTop bleedBottom>
         <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
           <span className="inline-flex rounded-full bg-[#fff1e3] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-[#a64f00]">
-            Phase {minPhase} Rolled Back
+            Coming soon
           </span>
           <h1 className="mt-4 text-[24px] font-extrabold text-[#071a52]">
             {title}
           </h1>
           <p className="mt-2 text-[14px] leading-relaxed text-[#5b6472]">
-            This release is currently set to Phase {activePhase}. Switch the
-            active rollout phase forward in Admin Controls whenever you want
-            Phase {minPhase} live again.
+            This section is not available right now. Please check back soon.
           </p>
           <div className="mt-7 flex w-full flex-col gap-3">
             <Link
@@ -149,12 +147,6 @@ export function PhaseGate({
               className="native-press flex h-[52px] w-full items-center justify-center rounded-[16px] bg-[#0a47c2] text-[15px] font-bold text-white"
             >
               {activePhase >= 2 ? "Back to Home" : "Back to Sign in"}
-            </Link>
-            <Link
-              href="/admin"
-              className="native-press flex h-[52px] w-full items-center justify-center rounded-[16px] bg-[#eaf0fd] text-[15px] font-bold text-[#0a47c2]"
-            >
-              Open Admin Phase Control
             </Link>
           </div>
         </div>

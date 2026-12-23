@@ -167,7 +167,7 @@ export default function NewsFeedPage() {
                   aria-label="Chats"
                   onClick={() => {
                     triggerHaptic(6);
-                    showToast("Chats open in Phase 5.");
+                    showToast("Chats are coming soon.");
                   }}
                   className="native-press flex size-[44px] cursor-pointer items-center justify-center rounded-[22px] border border-[#e6e9f0] bg-white"
                 >
@@ -492,9 +492,7 @@ export default function NewsFeedPage() {
         {/* Fixed Bottom Tab Bar */}
         <BottomTabBar
           activeTab="news"
-          onUpcomingTab={(label, phase) =>
-            showToast(`${label} is coming in ${phase}.`)
-          }
+          onUpcomingTab={(label) => showToast(`${label} is coming soon.`)}
           onProfileTap={() => setAccountSheetOpen(true)}
         />
       </MobileShell>

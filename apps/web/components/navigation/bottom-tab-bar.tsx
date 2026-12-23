@@ -13,7 +13,7 @@ export type BottomTabKey = "home" | "learn" | "news" | "pay" | "profile";
 
 interface BottomTabBarProps {
   activeTab: BottomTabKey;
-  onUpcomingTab?: (label: string, phase: string) => void;
+  onUpcomingTab?: (label: string) => void;
   onProfileTap?: () => void;
 }
 
@@ -22,7 +22,6 @@ const TABS: Array<{
   label: string;
   href?: string;
   minPhase?: number;
-  phaseLabel?: string;
   activeIcon: string;
   inactiveIcon: string;
 }> = [
@@ -31,7 +30,6 @@ const TABS: Array<{
     label: "Home",
     href: "/home",
     minPhase: 2,
-    phaseLabel: "Phase 2",
     activeIcon: "/assets/home/tab-home-active.svg",
     inactiveIcon: "/assets/learn/tab-home-inactive.svg",
   },
@@ -40,7 +38,6 @@ const TABS: Array<{
     label: "Learn",
     href: "/learn",
     minPhase: 3,
-    phaseLabel: "Phase 3",
     activeIcon: "/assets/learn/tab-learn-active.svg",
     inactiveIcon: "/assets/home/tab-learn.svg",
   },
@@ -49,7 +46,6 @@ const TABS: Array<{
     label: "News",
     href: "/news",
     minPhase: 4,
-    phaseLabel: "Phase 4",
     activeIcon: "/assets/news/tab-news-active.svg",
     inactiveIcon: "/assets/home/tab-news.svg",
   },
@@ -57,7 +53,6 @@ const TABS: Array<{
     key: "pay",
     label: "Pay",
     minPhase: 6,
-    phaseLabel: "Phase 6",
     activeIcon: "/assets/home/tab-pay.svg",
     inactiveIcon: "/assets/home/tab-pay.svg",
   },
@@ -145,8 +140,8 @@ export function BottomTabBar({
                 triggerHaptic(6);
                 if (tab.key === "profile" && onProfileTap) {
                   onProfileTap();
-                } else if (onUpcomingTab && tab.phaseLabel) {
-                  onUpcomingTab(tab.label, tab.phaseLabel);
+                } else if (onUpcomingTab) {
+                  onUpcomingTab(tab.label);
                 }
               }}
               className="native-press block w-full cursor-pointer"

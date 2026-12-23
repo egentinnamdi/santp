@@ -37,56 +37,48 @@ const EXPLORE_ITEMS = [
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-learn.svg",
     href: "/search?type=trainings",
-    phase: "Phase 3",
   },
   {
     key: "market",
     label: "Market",
     bg: "bg-[#fff1e3]",
     icon: "/assets/home/explore-market.svg",
-    phase: "Phase 10",
   },
   {
     key: "showcase",
     label: "Showcase",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-showcase.svg",
-    phase: "Phase 8",
   },
   {
     key: "pageant",
     label: "Pageant",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-pageant.svg",
-    phase: "Phase 9",
   },
   {
     key: "careers",
     label: "Careers",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-careers.svg",
-    phase: "Phase 11",
   },
   {
     key: "sports",
     label: "Sports",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-sports.svg",
-    phase: "Phase 12",
   },
   {
     key: "fun",
     label: "Fun",
     bg: "bg-[#fff1e3]",
     icon: "/assets/home/explore-fun.svg",
-    phase: "Phase 13",
   },
   {
     key: "gallery",
     label: "Gallery",
     bg: "bg-[#eaf0fd]",
     icon: "/assets/home/explore-gallery.svg",
-    phase: "Phase 14",
   },
 ] as const;
 
@@ -527,9 +519,10 @@ export default function HomePage() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() =>
-                      showToast(`${item.label} opens in ${item.phase}.`)
-                    }
+                    onClick={() => {
+                      triggerHaptic(6);
+                      showToast(`${item.label} is coming soon.`);
+                    }}
                     className="cursor-pointer"
                   >
                     {tile}
@@ -710,9 +703,7 @@ export default function HomePage() {
       {/* Shared Fixed Bottom Tab Bar */}
       <BottomTabBar
         activeTab="home"
-        onUpcomingTab={(label, phase) =>
-          showToast(`${label} is coming in ${phase}.`)
-        }
+        onUpcomingTab={(label) => showToast(`${label} is coming soon.`)}
         onProfileTap={() => setAccountSheetOpen(true)}
       />
     </MobileShell>
